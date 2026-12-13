@@ -5,6 +5,11 @@ import { z } from "zod";
  * browser; everything else is server-only and must never be imported by client code.
  */
 
+/** An empty line in a settings file means "not set", not "set to nothing". */
+function blankAsMissing<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (v === "" ? undefined : v), schema);
+}
+
 const publicSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
@@ -12,10 +17,24 @@ const publicSchema = z.object({
 });
 
 const serverSchema = publicSchema.extend({
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
-  STRIPE_SECRET_KEY: z.string().startsWith("sk_").optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
-  APP_ENCRYPTION_KEY: z.string().min(32).optional(),
+  SUPABASE_SERVICE_ROLE_KEY: blankAsMissing(z.string().min(20).optional()),
+  STRIPE_SECRET_KEY: blankAsMissing(z.string().startsWith("sk_").optional()),
+  STRIPE_WEBHOOK_SECRET: blankAsMissing(z.string().startsWith("whsec_").optional()),
+  // 32 random bytes, written as base64 (`openssl rand -base64 32`). Scrambles entry codes.
+  APP_ENCRYPTION_KEY: blankAsMissing(
+    z
+      .string()
+      .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 random bytes written as base64")
+      .optional(),
+  ),
+  // Bump when the key is replaced; the old key moves to APP_ENCRYPTION_KEY_PREVIOUS.
+  APP_ENCRYPTION_KEY_VERSION: blankAsMissing(z.coerce.number().int().min(1).max(32000).default(1)),
+  APP_ENCRYPTION_KEY_PREVIOUS: blankAsMissing(
+    z
+      .string()
+      .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 random bytes written as base64")
+      .optional(),
+  ),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;

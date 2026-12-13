@@ -47,6 +47,10 @@ jobs:
         run: |
           npx supabase status -o env > /tmp/sb.env
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '\"')" >> "$GITHUB_ENV"
+          # A throwaway key for this test run only; real keys live in the hosting settings.
+          key="$(openssl rand -base64 32)"
+          echo "::add-mask::$key"
+          echo "APP_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
 
       - name: Database tests (row-level security and tenant isolation)
         run: npx supabase test db
