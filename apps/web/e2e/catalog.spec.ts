@@ -23,6 +23,7 @@ test("an owner prices a service, adds a tax rate and an add-on", async ({ page }
   // The industry's usual services are already there; give one a price.
   await page.getByRole("link", { name: "Services", exact: true }).first().click();
   await page.getByRole("link", { name: "Weekly pool cleaning" }).click();
+  await expect(page.getByRole("heading", { name: "Weekly pool cleaning" })).toBeVisible();
   await page.getByLabel(/Fixed price/).check();
   await page.getByLabel("Price ($)").fill("45");
   await page.getByRole("button", { name: "Save service" }).click();
@@ -37,9 +38,15 @@ test("an owner prices a service, adds a tax rate and an add-on", async ({ page }
   await page.getByRole("button", { name: "Add service" }).click();
   await expect(page.getByRole("heading", { name: "Add-ons" })).toBeVisible();
 
+  // The list also has a "Turn off Salt cell cleaning" button, so wait for the
+  // edit page and look for the checkbox itself.
+  const addon = page.getByRole("checkbox", { name: "Salt cell cleaning" });
   await page.getByRole("link", { name: "Weekly pool cleaning" }).click();
-  await page.getByLabel("Salt cell cleaning").check();
+  await expect(page.getByRole("heading", { name: "Weekly pool cleaning" })).toBeVisible();
+  await addon.check();
   await page.getByRole("button", { name: "Save service" }).click();
+  await expect(page.getByText("Saved Weekly pool cleaning.")).toBeVisible();
   await page.getByRole("link", { name: "Weekly pool cleaning" }).click();
-  await expect(page.getByLabel("Salt cell cleaning")).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Weekly pool cleaning" })).toBeVisible();
+  await expect(addon).toBeChecked();
 });
