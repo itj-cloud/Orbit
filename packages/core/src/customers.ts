@@ -326,7 +326,7 @@ export function checkImportRow(raw: string[], mapping: ImportMapping, rowNumber:
   if (!first && !last && full) {
     const parts = full.split(/\s+/);
     first = parts.length > 1 ? parts.slice(0, -1).join(" ") : full;
-    last = parts.length > 1 ? parts[parts.length - 1] : "";
+    last = parts.length > 1 ? (parts[parts.length - 1] ?? "") : "";
   }
   const kind = !first && !last && company ? "company" : "individual";
   const display = kind === "company" ? company : full || displayNameFor({ kind, first, last });
