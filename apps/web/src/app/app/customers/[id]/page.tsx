@@ -7,6 +7,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { setCustomerStatus } from "../actions";
 import { UpcomingVisits } from "../../jobs/upcoming-visits";
 import { RepeatingVisits } from "../../schedules/repeating-visits";
+import { CustomerQuotes } from "../../estimates/customer-quotes";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -198,6 +199,7 @@ export default async function CustomerPage({
         customerId={id}
         bookable={!archived && properties.some((p) => p.status === "active")}
       />
+      <CustomerQuotes tenant={tenant} customerId={id} canQuote={!archived} />
 
       {edit ? (
         <form action={setCustomerStatus} className="border-t border-line pt-4">

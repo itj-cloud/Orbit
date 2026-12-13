@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatPhoneUS, hiddenSteps } from "@orbit/core";
+import { formatPhoneUS, hiddenSteps, quoteSettings } from "@orbit/core";
 import { requirePermission } from "@/lib/tenant";
 import { Card, PageHeader } from "@/components/ui";
 import { DetailsForm, LabelsForm } from "./forms";
+import { QuoteSettingsForm } from "../estimates/settings-form";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -53,6 +54,11 @@ export default async function SettingsPage() {
           Rename the steps a job moves through, to match how your business talks, or skip the ones you don&apos;t use.
         </p>
         <LabelsForm labels={(b.status_labels ?? {}) as Record<string, string>} hidden={hiddenSteps(b.settings)} />
+      </Card>
+      <Card>
+        <h2 className="mb-1 text-xl font-semibold">Quotes</h2>
+        <p className="mb-5 text-sm text-muted">How long a quote lasts, and when customers get a reminder.</p>
+        <QuoteSettingsForm settings={quoteSettings(b.settings)} />
       </Card>
     </div>
   );

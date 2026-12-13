@@ -27,6 +27,18 @@ const serverSchema = publicSchema.extend({
       .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 random bytes written as base64")
       .optional(),
   ),
+  // Where emails are sent from: an SMTP address such as smtps://user:password@smtp.example.com:465.
+  // Locally this is Supabase's test inbox (smtp://127.0.0.1:54325). Left blank, emails wait in the queue.
+  EMAIL_SMTP_URL: blankAsMissing(
+    z
+      .string()
+      .refine((v) => /^smtps?:\/\//.test(v), "must start with smtp:// or smtps://")
+      .optional(),
+  ),
+  // The sender shown on emails, such as: Orbit <no-reply@example.com>
+  EMAIL_FROM: blankAsMissing(z.string().min(3).max(200).optional()),
+  // A long random secret the scheduler sends to the email worker (`openssl rand -hex 32`).
+  CRON_SECRET: blankAsMissing(z.string().min(32).optional()),
   // Bump when the key is replaced; the old key moves to APP_ENCRYPTION_KEY_PREVIOUS.
   APP_ENCRYPTION_KEY_VERSION: blankAsMissing(z.coerce.number().int().min(1).max(32000).default(1)),
   APP_ENCRYPTION_KEY_PREVIOUS: blankAsMissing(
