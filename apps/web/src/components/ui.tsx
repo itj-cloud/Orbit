@@ -76,3 +76,45 @@ export function Logo() {
     </span>
   );
 }
+
+export function PageHeader({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        {description ? <p className="mt-1 text-muted">{description}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Badge({
+  tone = "neutral",
+  children,
+}: {
+  tone?: "neutral" | "success" | "warning";
+  children: ReactNode;
+}) {
+  const cls = {
+    neutral: "bg-canvas text-muted border-line",
+    success: "bg-success/10 text-success border-success/20",
+    warning: "bg-amber-50 text-amber-800 border-amber-200",
+  }[tone];
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${cls}`}>
+      {children}
+    </span>
+  );
+}
+
+export const inputClass =
+  "block min-h-12 w-full rounded-lg border border-line bg-surface px-3 text-base outline-none focus:border-accent";

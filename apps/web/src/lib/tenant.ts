@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { hasPermission, type Permission } from "@orbit/core";
+import { hasPermission, type OnboardingState, type Permission } from "@orbit/core";
 import { createClient } from "./supabase/server";
 
 export const BUSINESS_COOKIE = "orbit_business";
@@ -17,6 +17,8 @@ export type Membership = {
   role_name: string;
   permissions: string[];
   is_field_staff: boolean;
+  membership_id: string;
+  onboarding_state: OnboardingState | null;
 };
 
 /**
@@ -54,4 +56,11 @@ export async function requireBusiness() {
   const tenant = await getTenant();
   if (!tenant.current) redirect("/app/new-business");
   return { ...tenant, current: tenant.current };
+}
+
+/** For pages that need one permission. Sends people without it back to the home screen. */
+export async function requirePermission(permission: Permission) {
+  const tenant = await requireBusiness();
+  if (!tenant.can(permission)) redirect("/app");
+  return tenant;
 }

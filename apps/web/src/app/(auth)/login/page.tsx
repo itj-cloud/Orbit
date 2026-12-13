@@ -15,7 +15,10 @@ export default async function LoginPage({
       <LoginForm next={next} linkError={error === "link"} />
       <p className="text-center text-sm text-muted">
         New to Orbit?{" "}
-        <Link href="/signup" className="font-semibold text-accent underline-offset-2 hover:underline">
+        <Link
+          href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
+          className="font-semibold text-accent underline-offset-2 hover:underline"
+        >
           Create an account
         </Link>
       </p>

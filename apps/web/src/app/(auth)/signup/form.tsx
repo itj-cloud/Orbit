@@ -4,7 +4,7 @@ import { signUp } from "../actions";
 import { Alert, Card, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const [state, action] = useActionState(signUp, {});
   return (
     <Card>
@@ -15,6 +15,7 @@ export function SignUpForm() {
       ) : (
         <form action={action} className="space-y-4" noValidate>
           {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+          <input type="hidden" name="next" value={next ?? "/app"} />
           <Field
             id="full_name"
             name="full_name"
