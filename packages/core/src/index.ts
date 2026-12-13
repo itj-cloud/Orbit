@@ -9,3 +9,5 @@ export * from "./jobs";
 export * from "./recurrence";
 export * from "./field";
 export * from "./offline-queue";
+export * from "./quotes";
+export * from "./email-templates";

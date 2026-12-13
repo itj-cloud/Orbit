@@ -32,4 +32,15 @@ describe("env", () => {
   it("rejects a Stripe key that is not a secret key", () => {
     expect(() => parseServerEnv({ ...good, STRIPE_SECRET_KEY: "pk_test_123" })).toThrow(/STRIPE_SECRET_KEY/);
   });
+
+  it("checks the email settings", () => {
+    expect(
+      parseServerEnv({ ...good, EMAIL_SMTP_URL: "", EMAIL_FROM: "", CRON_SECRET: "" }).EMAIL_SMTP_URL,
+    ).toBeUndefined();
+    expect(parseServerEnv({ ...good, EMAIL_SMTP_URL: "smtp://127.0.0.1:54325" }).EMAIL_SMTP_URL).toBe(
+      "smtp://127.0.0.1:54325",
+    );
+    expect(() => parseServerEnv({ ...good, EMAIL_SMTP_URL: "http://mail.test" })).toThrow(/EMAIL_SMTP_URL/);
+    expect(() => parseServerEnv({ ...good, CRON_SECRET: "short" })).toThrow(/CRON_SECRET/);
+  });
 });

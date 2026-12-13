@@ -14,7 +14,18 @@ const nextConfig: NextConfig = {
   // Customer spreadsheets can be up to 2 MB (MAX_IMPORT_BYTES); the default limit is 1 MB.
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Customer links carry a secret in the address: never pass it on, never list it in search engines.
+      {
+        source: "/q/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+    ];
   },
 };
 

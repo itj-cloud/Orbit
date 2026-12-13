@@ -21,6 +21,9 @@ jobs:
       SUPABASE_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Quote emails go to the local test inbox (Mailpit) that the local database starts.
+      EMAIL_SMTP_URL: smtp://127.0.0.1:54325
+      EMAIL_FROM: Orbit <no-reply@orbit.local>
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +54,11 @@ jobs:
           key="$(openssl rand -base64 32)"
           echo "::add-mask::$key"
           echo "APP_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
+          # The local database's own service key, used only by the email runner in tests.
+          echo "SUPABASE_SERVICE_ROLE_KEY=$(grep '^SERVICE_ROLE_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '\"')" >> "$GITHUB_ENV"
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "CRON_SECRET=$secret" >> "$GITHUB_ENV"
 
       - name: Database tests (row-level security and tenant isolation)
         run: npx supabase test db

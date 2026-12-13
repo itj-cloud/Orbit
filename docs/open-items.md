@@ -49,3 +49,13 @@
 - My day and job pages are kept on the phone so they open with no signal. They're cleared when someone signs out
   or a different person signs in on the same phone.
 - A check that field roles can't reach money screens comes with invoices and payments (M10).
+- Quotes (M9): emails are written and queued, and sent through any standard email account (SMTP) set in
+  EMAIL_SMTP_URL and EMAIL_FROM. Without those settings they wait in the queue and the office gets a link to share.
+  Picking a real email sending service (for example Resend or Postmark, which have free starter levels and charge
+  past them) needs the owner's yes after the costs are explained.
+- Quotes (M9): queued emails go out when someone answers or sends a quote, and otherwise when /api/worker/email is
+  called with the CRON_SECRET password. The hosting setup needs a scheduler to call it every few minutes (for
+  example Vercel Cron or the database's own scheduler). Decided at deployment (M19).
+- Quotes (M9): "Turn into an invoice" comes with invoices (M10). Texting quotes comes with SMS in Release 2.
+- Quotes (M9): reminders go out at most twice (after 3 and 7 days by default) and only between 9 AM and 6 PM in the
+  business's time zone. Each business can change the days or turn them off in Settings.
