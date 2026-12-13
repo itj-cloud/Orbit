@@ -3,7 +3,7 @@ import type { requireBusiness } from "@/lib/tenant";
 
 type Tenant = Awaited<ReturnType<typeof requireBusiness>>;
 
-export type StaffChoice = { id: string; name: string; active: boolean; field: boolean };
+export type StaffChoice = { id: string; userId: string; name: string; active: boolean; field: boolean };
 
 /** Everyone in the business, for names on jobs and for picking who does the work. */
 export async function loadTeam(supabase: Tenant["supabase"], businessId: string): Promise<StaffChoice[]> {
@@ -11,6 +11,7 @@ export async function loadTeam(supabase: Tenant["supabase"], businessId: string)
   return (
     (data ?? []) as {
       membership_id: string;
+      user_id: string;
       full_name: string | null;
       email: string;
       status: string;
@@ -18,6 +19,7 @@ export async function loadTeam(supabase: Tenant["supabase"], businessId: string)
     }[]
   ).map((m) => ({
     id: m.membership_id,
+    userId: m.user_id,
     name: m.full_name || m.email,
     active: m.status === "active",
     field: m.is_field_staff,
@@ -26,4 +28,8 @@ export async function loadTeam(supabase: Tenant["supabase"], businessId: string)
 
 export function namesById(team: StaffChoice[]): Map<string, string> {
   return new Map(team.map((t) => [t.id, t.name]));
+}
+
+export function namesByUser(team: StaffChoice[]): Map<string, string> {
+  return new Map(team.map((t) => [t.userId, t.name]));
 }

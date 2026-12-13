@@ -4,6 +4,8 @@ import { Alert, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { cancelJob, rescheduleJob, setJobStaff, skipVisit, updateJobNotes, type JobFormState } from "../actions";
 import { ConflictWarnings, StaffPicker, type StaffOption } from "../form-parts";
+import { moveJob, setAttention } from "../field-actions";
+import type { FormState } from "@/lib/form";
 
 function Messages({ state }: { state: JobFormState }) {
   return (
@@ -215,6 +217,91 @@ export function SkipForm({ jobId, version }: { jobId: string; version: number })
         />
       </div>
       <SubmitButton pendingText="Skipping…">Skip this visit</SubmitButton>
+    </form>
+  );
+}
+
+/** One office button: Mark as confirmed, Waiting for payment, Close job. */
+export function MoveButton({
+  jobId,
+  version,
+  to,
+  label,
+}: {
+  jobId: string;
+  version: number;
+  to: string;
+  label: string;
+}) {
+  const [state, action] = useActionState<FormState, FormData>(moveJob, {});
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="job_id" value={jobId} />
+      <input type="hidden" name="version" value={version} />
+      <input type="hidden" name="to" value={to} />
+      {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      <SubmitButton pendingText="Saving…">{label}</SubmitButton>
+    </form>
+  );
+}
+
+export function ReopenForm({ jobId, version }: { jobId: string; version: number }) {
+  const [state, action] = useActionState<FormState, FormData>(moveJob, {});
+  return (
+    <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="job_id" value={jobId} />
+      <input type="hidden" name="version" value={version} />
+      <input type="hidden" name="to" value="in_progress" />
+      {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      <p className="text-sm text-muted">
+        Reopening puts the job back to In progress so the report can be done again. The first report is kept in the log.
+      </p>
+      <div className="space-y-1.5">
+        <label htmlFor="reopen_reason" className="block text-sm font-medium">
+          Why reopen it?
+        </label>
+        <input id="reopen_reason" name="reason" maxLength={500} className={inputClass} />
+      </div>
+      <SubmitButton pendingText="Reopening…">Reopen job</SubmitButton>
+    </form>
+  );
+}
+
+export function FlagForm({ jobId }: { jobId: string }) {
+  const [state, action] = useActionState<FormState, FormData>(setAttention, {});
+  return (
+    <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="job_id" value={jobId} />
+      <input type="hidden" name="flag" value="on" />
+      {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      {state.message ? <Alert tone="success">{state.message}</Alert> : null}
+      <div className="space-y-1.5">
+        <label htmlFor="flag_reason" className="block text-sm font-medium">
+          What&apos;s the problem?
+        </label>
+        <input
+          id="flag_reason"
+          name="reason"
+          maxLength={500}
+          defaultValue={state.fields?.reason}
+          placeholder="For example: gate locked, customer not home"
+          className={inputClass}
+        />
+      </div>
+      <SubmitButton pendingText="Saving…">Tell the office</SubmitButton>
+    </form>
+  );
+}
+
+export function ClearFlagForm({ jobId }: { jobId: string }) {
+  const [state, action] = useActionState<FormState, FormData>(setAttention, {});
+  return (
+    <form action={action}>
+      <input type="hidden" name="job_id" value={jobId} />
+      {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      <button type="submit" className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold">
+        Mark as sorted
+      </button>
     </form>
   );
 }

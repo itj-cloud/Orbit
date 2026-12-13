@@ -25,7 +25,7 @@ export function jobStatusLabel(status: string, custom?: Record<string, string> |
   return JOB_STATUSES.find((s) => s.key === status)?.label ?? status;
 }
 
-/** Allowed moves between states (section 3.4). The database enforces the ones used so far. */
+/** Allowed moves between states (section 3.4). Must match app.job_move_allowed() in SQL (tested). */
 export const JOB_TRANSITIONS: Record<JobStatus, readonly JobStatus[]> = {
   scheduled: ["confirmed", "assigned", "cancelled"],
   confirmed: ["assigned", "cancelled"],

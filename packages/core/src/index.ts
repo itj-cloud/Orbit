@@ -7,3 +7,5 @@ export * from "./catalog";
 export * from "./customers";
 export * from "./jobs";
 export * from "./recurrence";
+export * from "./field";
+export * from "./offline-queue";

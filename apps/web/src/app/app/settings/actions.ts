@@ -6,6 +6,7 @@ import { isEmail, isTime, normalizePhoneUS, normalizeWebsite, parseZipList, WEEK
 import { requirePermission } from "@/lib/tenant";
 import { field, type FormState } from "@/lib/form";
 import { LABEL_KEYS } from "./labels";
+import { isOptionalStep, type OptionalStep } from "@orbit/core";
 
 const STATE_RE = /^[A-Z]{2}$/;
 
@@ -73,8 +74,11 @@ export async function saveLabels(_: FormState, form: FormData): Promise<FormStat
     if (v.length < 1 || v.length > 30) return { error: "Each label needs 1 to 30 characters" };
     labels[key] = v;
   }
+  const hide = form.getAll("hide").filter((v): v is OptionalStep => typeof v === "string" && isOptionalStep(v));
   const { supabase, current } = await requirePermission("settings.write");
-  const { error } = await supabase.from("businesses").update({ status_labels: labels }).eq("id", current.id);
+  const { data: b } = await supabase.from("businesses").select("settings").eq("id", current.id).maybeSingle();
+  const settings = { ...((b?.settings as Record<string, unknown> | null) ?? {}), hidden_steps: [...new Set(hide)] };
+  const { error } = await supabase.from("businesses").update({ status_labels: labels, settings }).eq("id", current.id);
   if (error) return { error: "We couldn't save the labels. Please try again." };
   revalidatePath("/app/settings");
   return { message: "Labels saved." };

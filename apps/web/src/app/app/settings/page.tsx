@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatPhoneUS } from "@orbit/core";
+import { formatPhoneUS, hiddenSteps } from "@orbit/core";
 import { requirePermission } from "@/lib/tenant";
 import { Card, PageHeader } from "@/components/ui";
 import { DetailsForm, LabelsForm } from "./forms";
@@ -11,7 +11,9 @@ export default async function SettingsPage() {
   const { supabase, current } = await requirePermission("settings.write");
   const { data: b } = await supabase
     .from("businesses")
-    .select("name, email, phone_e164, website, address_line1, address_line2, city, region, postal_code, status_labels")
+    .select(
+      "name, email, phone_e164, website, address_line1, address_line2, city, region, postal_code, status_labels, settings",
+    )
     .eq("id", current.id)
     .single();
   if (!b) throw new Error("Business not found");
@@ -48,9 +50,9 @@ export default async function SettingsPage() {
       <Card>
         <h2 className="mb-1 text-xl font-semibold">Job status names</h2>
         <p className="mb-5 text-sm text-muted">
-          Rename the steps a job moves through, to match how your business talks.
+          Rename the steps a job moves through, to match how your business talks, or skip the ones you don&apos;t use.
         </p>
-        <LabelsForm labels={(b.status_labels ?? {}) as Record<string, string>} />
+        <LabelsForm labels={(b.status_labels ?? {}) as Record<string, string>} hidden={hiddenSteps(b.settings)} />
       </Card>
     </div>
   );

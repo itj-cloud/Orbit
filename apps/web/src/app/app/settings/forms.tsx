@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { OPTIONAL_STEPS } from "@orbit/core";
 import { Alert, Field } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { saveDetails, saveLabels } from "./actions";
@@ -74,7 +75,7 @@ const LABEL_HELP: Record<string, string> = {
   cancelled: "Won't happen",
 };
 
-export function LabelsForm({ labels }: { labels: Record<string, string> }) {
+export function LabelsForm({ labels, hidden }: { labels: Record<string, string>; hidden: string[] }) {
   const [state, action] = useActionState(saveLabels, {});
   return (
     <form action={action} className="space-y-4" noValidate>
@@ -93,6 +94,22 @@ export function LabelsForm({ labels }: { labels: Record<string, string> }) {
           />
         ))}
       </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-medium">Steps your business doesn&apos;t use</legend>
+        <p className="text-sm text-muted">Skipped steps don&apos;t get a button. Jobs simply move past them.</p>
+        {OPTIONAL_STEPS.map((key) => (
+          <label key={key} className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name="hide"
+              value={key}
+              defaultChecked={hidden.includes(key)}
+              className="size-5 accent-accent"
+            />
+            <span>Skip &ldquo;{labels[key] || key.replace("_", " ")}&rdquo;</span>
+          </label>
+        ))}
+      </fieldset>
       <SubmitButton pendingText="Saving…">Save names</SubmitButton>
     </form>
   );

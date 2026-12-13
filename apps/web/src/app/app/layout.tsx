@@ -4,12 +4,15 @@ import { signOut } from "../(auth)/actions";
 import { switchBusiness } from "./actions";
 import { Logo } from "@/components/ui";
 import { AppNav } from "@/components/nav";
+import { FieldSyncProvider } from "@/components/field-sync";
+import { OfflineHelper } from "@/components/offline-cache";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { memberships, current, fullName, email, can } = await getTenant();
+  const { memberships, current, fullName, email, can, userId } = await getTenant();
   const links = current
     ? [
         { href: "/app", label: "Home" },
+        ...(can("jobs.update_assigned") ? [{ href: "/app/my-day", label: "My day" }] : []),
         ...(can("settings.write") ? [{ href: "/app/setup", label: "Setup" }] : []),
         ...(can("jobs.read_all") || can("jobs.read_assigned") ? [{ href: "/app/schedule", label: "Schedule" }] : []),
         ...(can("customers.read") ? [{ href: "/app/customers", label: "Customers" }] : []),
@@ -65,7 +68,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {links.length ? <AppNav links={links} /> : null}
-      <div className="mx-auto max-w-6xl px-4 py-8">{children}</div>
+      <OfflineHelper userId={userId} />
+      <FieldSyncProvider userId={userId}>
+        <div className="mx-auto max-w-6xl px-4 py-8">{children}</div>
+      </FieldSyncProvider>
     </div>
   );
 }
