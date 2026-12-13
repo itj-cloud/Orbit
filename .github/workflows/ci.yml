@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Format, lint and type checks
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Start local database
+        run: npx supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      - name: Load local database keys
+        run: |
+          npx supabase status -o env > /tmp/sb.env
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '\"')" >> "$GITHUB_ENV"
+
+      - name: Database tests (row-level security and tenant isolation)
+        run: npx supabase test db
+
+      - name: Database integration tests
+        run: npm run test:integration -w @orbit/db
+
+      - name: Build
+        run: npm run build
+
+      - name: Start app
+        run: |
+          npm run start -w @orbit/web &
+          npx --yes wait-on@8 -t 60000 http://localhost:3000/api/health
+
+      - name: App integration tests
+        run: npm run test:integration -w @orbit/web
+
+      - name: Browser smoke tests (desktop and phone)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e -w @orbit/web
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
