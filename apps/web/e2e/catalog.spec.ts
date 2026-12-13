@@ -9,6 +9,8 @@ test("an owner prices a service, adds a tax rate and an add-on", async ({ page }
   await page.getByLabel("Business name").fill("Paz Pools");
   await page.getByText("Pool service").click();
   await page.getByRole("button", { name: "Create business" }).click();
+  // Wait until the business exists before going to another page.
+  await expect(page.getByText("0 of 5 steps done")).toBeVisible();
 
   // Tax first, so new services pick it up.
   await page.goto("/app/services/taxes");
