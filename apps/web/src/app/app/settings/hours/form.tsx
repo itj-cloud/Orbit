@@ -23,12 +23,15 @@ export function HoursForm({
           const preset = isNew && d >= 1 && d <= 5 ? { opens: "08:00", closes: "17:00" } : undefined;
           const day = days[d] ?? preset;
           return (
-            <li key={d} className="grid grid-cols-[7rem_1fr] items-center gap-3 py-3 sm:grid-cols-[8rem_1fr_1fr]">
+            <li
+              key={d}
+              className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-3"
+            >
               <label className="flex min-h-11 items-center gap-2 font-medium">
                 <input type="checkbox" name={`open_${d}`} defaultChecked={!!day} className="size-5 accent-accent" />
                 {WEEKDAYS[d]}
               </label>
-              <div className="col-span-1 flex items-center gap-2 sm:col-span-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <label className="sr-only" htmlFor={`opens_${d}`}>
                   {WEEKDAYS[d]} opens
                 </label>
@@ -37,7 +40,7 @@ export function HoursForm({
                   name={`opens_${d}`}
                   type="time"
                   defaultValue={day?.opens ?? "08:00"}
-                  className={inputClass}
+                  className={`${inputClass} min-w-0`}
                 />
                 <span className="text-muted">to</span>
                 <label className="sr-only" htmlFor={`closes_${d}`}>
@@ -48,7 +51,7 @@ export function HoursForm({
                   name={`closes_${d}`}
                   type="time"
                   defaultValue={day?.closes ?? "17:00"}
-                  className={inputClass}
+                  className={`${inputClass} min-w-0`}
                 />
               </div>
             </li>

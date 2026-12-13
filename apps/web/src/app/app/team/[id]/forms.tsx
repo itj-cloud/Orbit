@@ -25,12 +25,15 @@ export function AvailabilityForm({
           const preset = isNew && d >= 1 && d <= 5 ? { start: "08:00", end: "17:00" } : undefined;
           const day = days[d] ?? preset;
           return (
-            <li key={d} className="grid grid-cols-[7rem_1fr] items-center gap-3 py-3 sm:grid-cols-[8rem_1fr]">
+            <li
+              key={d}
+              className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-3"
+            >
               <label className="flex min-h-11 items-center gap-2 font-medium">
                 <input type="checkbox" name={`on_${d}`} defaultChecked={!!day} className="size-5 accent-accent" />
                 {WEEKDAYS[d]}
               </label>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <label className="sr-only" htmlFor={`start_${d}`}>
                   {WEEKDAYS[d]} start
                 </label>
@@ -39,7 +42,7 @@ export function AvailabilityForm({
                   name={`start_${d}`}
                   type="time"
                   defaultValue={day?.start ?? "08:00"}
-                  className={inputClass}
+                  className={`${inputClass} min-w-0`}
                 />
                 <span className="text-muted">to</span>
                 <label className="sr-only" htmlFor={`end_${d}`}>
@@ -50,7 +53,7 @@ export function AvailabilityForm({
                   name={`end_${d}`}
                   type="time"
                   defaultValue={day?.end ?? "17:00"}
-                  className={inputClass}
+                  className={`${inputClass} min-w-0`}
                 />
               </div>
             </li>
