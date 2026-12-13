@@ -18,7 +18,7 @@ test("an owner sets up hours and areas, then invites a technician who joins", as
   await page.getByLabel("Business name").fill("Olga's Lawns");
   await page.getByText("Lawn and landscaping").click();
   await page.getByRole("button", { name: "Create business" }).click();
-  await expect(page.getByText("0 of 4 steps done")).toBeVisible();
+  await expect(page.getByText("0 of 5 steps done")).toBeVisible();
 
   // Hours: a new business starts with Monday to Friday, 8 to 5.
   await page.goto("/app/settings/hours");

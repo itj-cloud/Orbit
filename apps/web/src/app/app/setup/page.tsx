@@ -12,6 +12,7 @@ const LINKS: Record<string, string> = {
   hours: "/app/settings/hours",
   areas: "/app/settings/areas",
   team: "/app/team",
+  services: "/app/services",
 };
 
 const HELP: Record<string, string> = {
@@ -19,7 +20,7 @@ const HELP: Record<string, string> = {
   hours: "When you're open, so jobs get booked at the right times.",
   areas: "The ZIP codes you serve.",
   team: "Invite the people who work with you.",
-  services: "Your services and prices. Your industry's suggestions are saved and ready.",
+  services: "Your services and prices. Your industry's usual services are already filled in.",
   payments: "Connect a way to get paid by card.",
   notifications: "Choose which messages customers get.",
 };
