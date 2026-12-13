@@ -15,7 +15,8 @@ test("a new business owner can sign up and set up their business", async ({ page
   await page.getByRole("button", { name: "Create business" }).click();
 
   await expect(page.getByRole("heading", { name: "Welcome, Pat" })).toBeVisible();
-  await expect(page.getByText("Pat's Pools")).toBeVisible();
+  // The name also shows in the header, so check the line under the welcome.
+  await expect(page.getByText("Pat's Pools · you are the owner")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
