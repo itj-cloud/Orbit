@@ -1,22 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { field, type FormState } from "@/lib/form";
 import { safeNext } from "@/lib/safe-redirect";
+import { origin } from "@/lib/origin";
 
 const email = z.email("Enter a valid email address");
 const password = z.string().min(10, "Use at least 10 characters").max(72, "Use 72 characters or fewer");
-
-async function origin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto =
-    h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return process.env.NEXT_PUBLIC_APP_URL ?? `${proto}://${host}`;
-}
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const fields = { full_name: field(form, "full_name"), email: field(form, "email") };
@@ -25,20 +17,21 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     .safeParse({ ...fields, password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, fields };
 
+  const next = safeNext(form.get("next"));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.full_name },
-      emailRedirectTo: `${await origin()}/auth/confirm?next=/app`,
+      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(next)}`,
     },
   });
   if (error) return { error: friendly(error.message), fields };
   if (!data.session) {
     return { message: "Check your email for a link to finish creating your account." };
   }
-  redirect("/app");
+  redirect(next);
 }
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
@@ -62,7 +55,10 @@ export async function sendMagicLink(_: FormState, form: FormData): Promise<FormS
   const supabase = await createClient();
   await supabase.auth.signInWithOtp({
     email: parsed.data,
-    options: { shouldCreateUser: false, emailRedirectTo: `${await origin()}/auth/confirm?next=/app` },
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(safeNext(form.get("next")))}`,
+    },
   });
   // Same reply whether or not the account exists, so emails can't be probed.
   return { message: "If that email has an Orbit account, a sign-in link is on its way." };

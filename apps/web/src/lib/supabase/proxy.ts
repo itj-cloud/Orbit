@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { publicEnv } from "../env";
+import { safeNext } from "../safe-redirect";
 
 /** Refreshes the sign-in session on every request and guards the signed-in area. */
 export async function updateSession(request: NextRequest) {
@@ -29,7 +30,7 @@ export async function updateSession(request: NextRequest) {
   }
   if (signedIn && (path === "/login" || path === "/signup")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/app";
+    url.pathname = safeNext(request.nextUrl.searchParams.get("next"));
     url.search = "";
     return NextResponse.redirect(url);
   }

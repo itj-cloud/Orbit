@@ -3,9 +3,18 @@ import { getTenant } from "@/lib/tenant";
 import { signOut } from "../(auth)/actions";
 import { switchBusiness } from "./actions";
 import { Logo } from "@/components/ui";
+import { AppNav } from "@/components/nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { memberships, current, fullName, email } = await getTenant();
+  const { memberships, current, fullName, email, can } = await getTenant();
+  const links = current
+    ? [
+        { href: "/app", label: "Home" },
+        ...(can("settings.write") ? [{ href: "/app/setup", label: "Setup" }] : []),
+        { href: "/app/team", label: "Team" },
+        ...(can("settings.write") ? [{ href: "/app/settings", label: "Settings" }] : []),
+      ]
+    : [];
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -52,6 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
+      {links.length ? <AppNav links={links} /> : null}
       <div className="mx-auto max-w-6xl px-4 py-8">{children}</div>
     </div>
   );
