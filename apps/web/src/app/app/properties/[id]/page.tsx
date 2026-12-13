@@ -10,6 +10,7 @@ import { PropertyForm } from "../../customers/property-form";
 import { loadStaffChoices } from "../../customers/staff";
 import { RevealEntryCode } from "./reveal";
 import { UpcomingVisits } from "../../jobs/upcoming-visits";
+import { RepeatingVisits } from "../../schedules/repeating-visits";
 
 export const metadata: Metadata = { title: "Place" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +61,11 @@ export default async function PropertyPage({
       </p>
       <PageHeader title={p.label || typeLabel} description={formatAddress(p)} />
       {saved ? <Alert tone="success">Saved.</Alert> : null}
+      {note === "schedules" ? (
+        <Alert tone="error">
+          This place has repeating visits. End them first (open them under Repeating visits), then archive it.
+        </Alert>
+      ) : null}
       {note === "open_jobs" ? (
         <Alert tone="error">This place has upcoming jobs. Cancel those first, then archive it.</Alert>
       ) : null}
@@ -88,6 +94,7 @@ export default async function PropertyPage({
       </Card>
 
       <UpcomingVisits tenant={tenant} propertyId={id} bookable={!archived && customer?.status !== "archived"} />
+      <RepeatingVisits tenant={tenant} propertyId={id} bookable={!archived && customer?.status !== "archived"} />
 
       {edit && !archived ? (
         <section aria-labelledby="edit-place" className="space-y-3">

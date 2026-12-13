@@ -185,4 +185,6 @@ export type ConflictWarning = {
   name: string;
   kind: "outside_hours" | "time_off" | "overlap";
   message: string;
+  /** Set on warnings for a repeating visit: which visit date it is about. */
+  date?: string;
 };

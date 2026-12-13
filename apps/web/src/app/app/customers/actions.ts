@@ -22,6 +22,11 @@ import { field, type FormState } from "@/lib/form";
 import { entryCodesEnabled, openFromStorage, sealForStorage } from "@/lib/entry-code.server";
 import { MAX_ENTRY_CODE_LENGTH } from "@/lib/entry-code";
 
+/** Which archive message to show: repeating visits are ended first, then upcoming jobs are cancelled. */
+function archiveNote(message: string | undefined): string {
+  return message?.startsWith("End the repeating visits first") ? "schedules" : "open_jobs";
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (v: string) => (UUID.test(v) ? v : null);
 
@@ -251,8 +256,8 @@ export async function setCustomerStatus(form: FormData) {
     .eq("id", customerId)
     .eq("business_id", current.id);
   revalidatePath("/app/customers");
-  // The database refuses to archive someone with upcoming jobs, so none are left behind.
-  redirect(`/app/customers/${customerId}${error ? "?note=open_jobs" : ""}`);
+  // The database refuses to archive someone with repeating visits or upcoming jobs, so none are left behind.
+  redirect(`/app/customers/${customerId}${error ? `?note=${archiveNote(error.message)}` : ""}`);
 }
 
 // Properties ----------------------------------------------------------------------------------------
@@ -318,7 +323,7 @@ export async function setPropertyStatus(form: FormData) {
     .eq("id", propertyId)
     .eq("business_id", current.id);
   revalidatePath(`/app/properties/${propertyId}`);
-  redirect(`/app/properties/${propertyId}${error ? "?note=open_jobs" : ""}`);
+  redirect(`/app/properties/${propertyId}${error ? `?note=${archiveNote(error.message)}` : ""}`);
 }
 
 export type RevealState = { code?: string; error?: string };

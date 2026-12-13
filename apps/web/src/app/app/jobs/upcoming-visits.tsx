@@ -12,12 +12,16 @@ export async function UpcomingVisits({
   tenant,
   customerId,
   propertyId,
+  scheduleId,
   bookable,
+  title = "Upcoming visits",
 }: {
   tenant: Tenant;
   customerId?: string;
   propertyId?: string;
+  scheduleId?: string;
   bookable: boolean;
+  title?: string;
 }) {
   const { supabase, current, can } = tenant;
   if (!can("jobs.read_all")) return null;
@@ -33,6 +37,7 @@ export async function UpcomingVisits({
     .limit(10);
   if (customerId) query = query.eq("customer_id", customerId);
   if (propertyId) query = query.eq("property_id", propertyId);
+  if (scheduleId) query = query.eq("schedule_id", scheduleId);
   const [{ data }, team] = await Promise.all([query, loadTeam(supabase, current.id)]);
 
   type Raw = {
@@ -66,7 +71,7 @@ export async function UpcomingVisits({
   return (
     <Card className="!p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Upcoming visits</h2>
+        <h2 className="font-semibold">{title}</h2>
         {bookable && can("jobs.write") ? (
           <Link
             href={href}
@@ -85,7 +90,9 @@ export async function UpcomingVisits({
       ) : (
         <p className="mt-1 text-sm text-muted">Nothing booked yet.</p>
       )}
-      <p className="mt-3 text-sm text-muted">Quotes and invoices will show here once billing is added to Orbit.</p>
+      {scheduleId ? null : (
+        <p className="mt-3 text-sm text-muted">Quotes and invoices will show here once billing is added to Orbit.</p>
+      )}
     </Card>
   );
 }

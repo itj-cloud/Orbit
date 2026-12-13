@@ -6,3 +6,4 @@ export * from "./schedule";
 export * from "./catalog";
 export * from "./customers";
 export * from "./jobs";
+export * from "./recurrence";
