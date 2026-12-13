@@ -48,6 +48,12 @@ export default async function AppHome() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {can("jobs.update_assigned") ? (
+          <Link href="/app/my-day" className={tile}>
+            <h2 className="font-semibold">My day</h2>
+            <p className="text-sm text-muted">Your jobs today in order, with directions and the job buttons.</p>
+          </Link>
+        ) : null}
         {can("jobs.read_all") || can("jobs.read_assigned") ? (
           <Link href="/app/schedule" className={tile}>
             <h2 className="font-semibold">Schedule</h2>

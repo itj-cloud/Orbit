@@ -88,6 +88,22 @@ export function friendly(message: string | undefined, fallback: string): string 
     "End the repeating visits first",
     "The title or notes are too long",
     "Too many services on one visit",
+    "This job can't go from",
+    "This job is already done",
+    "Only a job that is under way can be finished",
+    "Finish the checklist first",
+    "Keep each part of the report under",
+    "Fill in the report",
+    "Only an owner or administrator can reopen",
+    "Reload the job and try again",
+    "Use the matching screen for that change",
+    "Say what needs attention",
+    "Write a note of up to 2,000 characters",
+    "Only your own jobs on that day",
+    "Send each job once",
+    "You can't finish this job",
+    "Not allowed to change this job",
+    "Not allowed to add notes to this job",
   ];
   return known.some((k) => message.startsWith(k)) ? message : fallback;
 }

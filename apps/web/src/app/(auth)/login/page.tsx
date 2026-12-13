@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "./form";
+import { ClearOfflinePages } from "@/components/offline-cache";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -12,6 +13,7 @@ export default async function LoginPage({
   const { next, error } = await searchParams;
   return (
     <>
+      <ClearOfflinePages />
       <LoginForm next={next} linkError={error === "link"} />
       <p className="text-center text-sm text-muted">
         New to Orbit?{" "}

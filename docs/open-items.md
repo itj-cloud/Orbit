@@ -33,10 +33,19 @@
   themselves. Field staff are listed first. Say if only field staff should be choosable.
 - "Let the customer know" on a moved or cancelled job is saved with the job's history; the actual emails start with
   M9/M14 once an email sending service is approved.
-- The technician's own day view (start, on my way, finish, photos) is M8. For now they see their jobs read-only.
 - Repeating visits: "monthly on the 31st" (or 29th, 30th) falls on the last day of shorter months, instead of
   skipping them. Say if skipping is preferred.
 - Repeating visits are booked 60 days ahead when saved, and topped up every hour by a scheduled database job
   (pg_cron). The hosting database needs the pg_cron extension turned on (Supabase includes it at no extra cost).
 - "Bill once a month" is saved on repeating visits; the monthly invoice itself comes with invoices (M10, M11).
 - Repeating visits for one-off jobs made from an accepted quote come with quotes (M9).
+- Field view (M8): photo checklist items aren't required yet; photos come with M15 and M16.
+- Field staff can't see prices on screen, but the prices on a job's lines are still readable to them through the
+  database. Hiding them there too comes with invoices (M10).
+- Location isn't saved with "On my way" or "Start job" yet. Say if you want it (it asks the worker's phone for
+  permission each time).
+- "Let the customer know" when finishing a job is saved; the actual email comes with M13/M14.
+- Field employees see the customer's name but not their phone number. Technicians see both.
+- My day and job pages are kept on the phone so they open with no signal. They're cleared when someone signs out
+  or a different person signs in on the same phone.
+- A check that field roles can't reach money screens comes with invoices and payments (M10).

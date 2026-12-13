@@ -7,17 +7,31 @@ import {
   formatAddress,
   formatJobWhen,
   formatMoney,
+  hiddenSteps,
+  jobActions,
   jobStatusLabel,
+  parseChecklist,
+  phoneLink,
   lineTotal,
   mapsLink,
   zonedDate,
   zonedTime,
 } from "@orbit/core";
 import { requireBusiness } from "@/lib/tenant";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { statusTone } from "../job-list";
-import { loadTeam, namesById } from "../staff-names";
-import { CancelForm, NotesForm, RescheduleForm, SkipForm, StaffForm } from "./forms";
+import { Alert, Card, PageHeader } from "@/components/ui";
+import { loadTeam, namesById, namesByUser } from "../staff-names";
+import { EntryCodeButton, FieldButtons, FinishForm, LiveStatus, NoteForm } from "../field-parts";
+import {
+  CancelForm,
+  ClearFlagForm,
+  FlagForm,
+  MoveButton,
+  NotesForm,
+  ReopenForm,
+  RescheduleForm,
+  SkipForm,
+  StaffForm,
+} from "./forms";
 
 export const metadata: Metadata = { title: "Job" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,7 +53,34 @@ type Job = {
   schedule_id: string | null;
   occurrence_date: string | null;
   is_exception: boolean;
+  needs_attention: boolean;
+  attention_reason: string | null;
+  completed_at: string | null;
 };
+type Place = {
+  customer_name: string;
+  customer_phone: string | null;
+  property_id: string;
+  label: string | null;
+  line1: string;
+  line2: string | null;
+  city: string;
+  region: string | null;
+  postal_code: string;
+  access_instructions: string | null;
+  has_entry_code: boolean;
+};
+type Report = {
+  summary: string | null;
+  work_performed: string | null;
+  issues_found: string | null;
+  recommendations: string | null;
+  checklist_results: { id: string; label: string; type: string; value: unknown }[];
+  completed_by_membership_id: string | null;
+  submitted_at: string;
+  times_submitted: number;
+};
+type Message = { id: string; body: string; author_user_id: string | null; created_at: string };
 type Line = { id: string; description: string; quantity: number; unit_price_cents: number };
 type Assignment = { membership_id: string; is_lead: boolean };
 type Event = {
@@ -52,9 +93,19 @@ type Event = {
   data: Record<string, unknown> | null;
 };
 
-function Section({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+function Section({
+  title,
+  children,
+  open = false,
+  id,
+}: {
+  title: string;
+  children: React.ReactNode;
+  open?: boolean;
+  id?: string;
+}) {
   return (
-    <details className="group rounded-2xl border border-line bg-surface" open={open}>
+    <details className="group scroll-mt-20 rounded-2xl border border-line bg-surface" open={open} id={id}>
       <summary className="flex min-h-12 cursor-pointer items-center justify-between px-5 font-semibold">
         {title}
         <span aria-hidden className="text-muted group-open:rotate-180">
@@ -83,47 +134,88 @@ export default async function JobPage({
   const { data: job } = await supabase
     .from("jobs")
     .select(
-      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, subtotal_cents, notes_internal, notes_for_customer, version, created_at, schedule_id, occurrence_date, is_exception",
+      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, subtotal_cents, notes_internal, notes_for_customer, version, created_at, schedule_id, occurrence_date, is_exception, needs_attention, attention_reason, completed_at",
     )
     .eq("id", id)
     .eq("business_id", current.id)
     .maybeSingle<Job>();
   if (!job) notFound();
 
-  const [{ data: lines }, { data: assigned }, { data: events }, { data: customer }, { data: place }, team] =
-    await Promise.all([
-      supabase
-        .from("job_line_items")
-        .select("id, description, quantity, unit_price_cents")
-        .eq("job_id", id)
-        .order("sort_order"),
-      supabase.from("job_assignments").select("membership_id, is_lead").eq("job_id", id),
-      supabase
-        .from("job_status_events")
-        .select("id, event, from_status, to_status, occurred_at, actor_user_id, data")
-        .eq("job_id", id)
-        .order("occurred_at", { ascending: false })
-        .limit(50),
-      supabase.from("customers").select("id, display_name, phone_e164").eq("id", job.customer_id).maybeSingle(),
-      supabase
-        .from("properties")
-        .select("id, label, line1, line2, city, region, postal_code, access_instructions")
-        .eq("id", job.property_id)
-        .maybeSingle(),
-      loadTeam(supabase, current.id),
-    ]);
+  const [
+    { data: lines },
+    { data: assigned },
+    { data: events },
+    { data: places },
+    team,
+    { data: report },
+    { data: messages },
+    { data: checklist },
+    { data: business },
+  ] = await Promise.all([
+    supabase
+      .from("job_line_items")
+      .select("id, description, quantity, unit_price_cents")
+      .eq("job_id", id)
+      .order("sort_order"),
+    supabase.from("job_assignments").select("membership_id, is_lead").eq("job_id", id),
+    supabase
+      .from("job_status_events")
+      .select("id, event, from_status, to_status, occurred_at, actor_user_id, data")
+      .eq("job_id", id)
+      .order("occurred_at", { ascending: false })
+      .limit(50),
+    supabase.rpc("job_place", { p_job_id: id }),
+    loadTeam(supabase, current.id),
+    supabase
+      .from("job_reports")
+      .select(
+        "summary, work_performed, issues_found, recommendations, checklist_results, completed_by_membership_id, submitted_at, times_submitted",
+      )
+      .eq("job_id", id)
+      .maybeSingle<Report>(),
+    supabase
+      .from("job_messages")
+      .select("id, body, author_user_id, created_at")
+      .eq("job_id", id)
+      .order("created_at")
+      .limit(200),
+    supabase.rpc("job_checklist", { p_job_id: id }),
+    supabase.from("businesses").select("settings").eq("id", current.id).maybeSingle(),
+  ]);
+  const place = ((places ?? []) as Place[])[0] ?? null;
+  const hidden = hiddenSteps(business?.settings);
+  const userNames = namesByUser(team);
   const staff = (assigned ?? []) as Assignment[];
   const names = namesById(team);
   const history = (events ?? []) as Event[];
   const minutes = Math.round((new Date(job.scheduled_end).getTime() - new Date(job.scheduled_start).getTime()) / 60000);
   const office = can("customers.read");
+  const mine = staff.some((s) => s.membership_id === current.membership_id);
+  const canWork = can("jobs.write") || (can("jobs.update_assigned") && mine);
+  const showPrices = can("finance.read") || can("jobs.write");
+  const isOwner = current.role_key === "owner" || current.role_key === "admin";
+  const today = zonedDate(new Date().toISOString(), tz) === zonedDate(job.scheduled_start, tz);
+  const underWay = ["assigned", "en_route", "in_progress"].includes(job.status);
+  const officeMoves = jobActions(job.status, hidden).filter((a) => a.who === "office");
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(iso));
 
   const describe = (e: Event): string => {
     const person = typeof e.data?.membership_id === "string" ? (names.get(e.data.membership_id) ?? "Someone") : "";
     switch (e.event) {
       case "status_change":
         return e.from_status
-          ? `${jobStatusLabel(e.from_status)} → ${jobStatusLabel(e.to_status ?? "")}${e.data?.reason ? ` (${String(e.data.reason)})` : ""}`
+          ? `${jobStatusLabel(e.from_status)} → ${jobStatusLabel(e.to_status ?? "")}${e.data?.reason ? ` (${String(e.data.reason)})` : ""}${
+              e.data?.implied ? " (started when finished)" : ""
+            }${e.data?.offline ? " · sent after being offline" : ""}${
+              e.actor_user_id && userNames.get(e.actor_user_id) ? ` · ${userNames.get(e.actor_user_id)}` : ""
+            }`
           : e.data?.schedule_id
             ? `Booked from repeating visits as ${jobStatusLabel(e.to_status ?? "").toLowerCase()}`
             : `Booked as ${jobStatusLabel(e.to_status ?? "")}`;
@@ -134,7 +226,13 @@ export default async function JobPage({
       case "assigned":
         return `${person} added`;
       case "unassigned":
-        return `${person} removed`;
+        return `${person} removed${e.data?.reason === "deactivated" ? " (no longer on the team)" : ""}`;
+      case "reopened":
+        return `Reopened${e.data?.reason ? ` (${String(e.data.reason)})` : ""}`;
+      case "attention_flagged":
+        return `Flagged as needing attention${e.data?.reason ? `: ${String(e.data.reason)}` : ""}`;
+      case "attention_cleared":
+        return "Attention flag cleared";
       default:
         return e.event.replace(/_/g, " ");
     }
@@ -151,10 +249,10 @@ export default async function JobPage({
         </Link>
       </p>
       <PageHeader
-        title={customer?.display_name ? `${customer.display_name}${job.title ? ` · ${job.title}` : ""}` : "Job"}
+        title={place?.customer_name ? `${place.customer_name}${job.title ? ` · ${job.title}` : ""}` : "Job"}
         description={formatJobWhen(job.scheduled_start, job.scheduled_end, tz)}
       >
-        <Badge tone={statusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
+        <LiveStatus jobId={job.id} status={job.status} />
       </PageHeader>
 
       {saved ? <Alert tone="success">Job saved.</Alert> : null}
@@ -173,6 +271,26 @@ export default async function JobPage({
           ) : null}
         </p>
       ) : null}
+      {job.needs_attention ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900"
+          data-testid="job-attention"
+        >
+          <span>
+            <strong>Needs attention:</strong> {job.attention_reason ?? "Check this job."}
+          </span>
+          {can("jobs.write") ? <ClearFlagForm jobId={job.id} /> : null}
+        </div>
+      ) : null}
+      {canWork ? (
+        <FieldButtons
+          jobId={job.id}
+          status={job.status}
+          version={job.version}
+          hidden={hidden}
+          finishHref={`/app/jobs/${job.id}#finish`}
+        />
+      ) : null}
       {job.status === "cancelled" ? (
         <Alert tone="error">This job was cancelled{job.cancel_reason ? `: ${job.cancel_reason}` : "."}</Alert>
       ) : null}
@@ -182,13 +300,18 @@ export default async function JobPage({
           <div>
             <dt className="text-sm text-muted">Customer</dt>
             <dd>
-              {office && customer ? (
-                <Link href={`/app/customers/${customer.id}`} className="underline">
-                  {customer.display_name}
+              {office && place ? (
+                <Link href={`/app/customers/${job.customer_id}`} className="underline">
+                  {place.customer_name}
                 </Link>
               ) : (
-                (customer?.display_name ?? "Customer")
+                (place?.customer_name ?? "Customer")
               )}
+              {phoneLink(place?.customer_phone) ? (
+                <a href={phoneLink(place?.customer_phone)!} className="mt-1 block text-sm underline">
+                  Call {place?.customer_phone}
+                </a>
+              ) : null}
             </dd>
           </div>
           <div>
@@ -197,7 +320,7 @@ export default async function JobPage({
               {place ? (
                 <>
                   {office ? (
-                    <Link href={`/app/properties/${place.id}`} className="underline">
+                    <Link href={`/app/properties/${place.property_id}`} className="underline">
                       {formatAddress(place)}
                     </Link>
                   ) : (
@@ -230,10 +353,17 @@ export default async function JobPage({
                 : "Nobody assigned yet"}
             </dd>
           </div>
-          {place?.access_instructions ? (
+          {place?.access_instructions || place?.has_entry_code ? (
             <div>
               <dt className="text-sm text-muted">Getting in</dt>
-              <dd>{place.access_instructions}</dd>
+              <dd className="space-y-2">
+                {place.access_instructions ? <p>{place.access_instructions}</p> : null}
+                {place.has_entry_code && (can("secrets.read") || (mine && today && underWay)) ? (
+                  <EntryCodeButton jobId={job.id} />
+                ) : place.has_entry_code ? (
+                  <p className="text-sm text-muted">The entry code shows here on the day of the job.</p>
+                ) : null}
+              </dd>
             </div>
           ) : null}
         </dl>
@@ -265,15 +395,117 @@ export default async function JobPage({
                   </span>
                 ) : null}
               </span>
-              <span>{formatMoney(lineTotal(l.unit_price_cents, Number(l.quantity)))}</span>
+              {showPrices ? <span>{formatMoney(lineTotal(l.unit_price_cents, Number(l.quantity)))}</span> : null}
             </li>
           ))}
         </ul>
-        <p className="mt-2 flex justify-between border-t border-line pt-2 font-semibold">
-          <span>Total before tax</span>
-          <span data-testid="job-total">{formatMoney(job.subtotal_cents)}</span>
-        </p>
+        {showPrices ? (
+          <p className="mt-2 flex justify-between border-t border-line pt-2 font-semibold">
+            <span>Total before tax</span>
+            <span data-testid="job-total">{formatMoney(job.subtotal_cents)}</span>
+          </p>
+        ) : null}
       </Card>
+
+      {report ? (
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="mb-1 text-lg font-semibold">Completion report</h2>
+          <p className="mb-3 text-sm text-muted" data-testid="job-report-meta">
+            Finished {job.completed_at ? when(job.completed_at) : ""}
+            {report.completed_by_membership_id
+              ? ` by ${names.get(report.completed_by_membership_id) ?? "a team member"}`
+              : ""}
+            {report.times_submitted > 1 ? " · sent again after reopening" : ""}
+          </p>
+          <dl className="space-y-3" data-testid="job-report">
+            {(
+              [
+                ["Notes for the customer", report.summary],
+                ["Work done", report.work_performed],
+                ["Problems found", report.issues_found],
+                ["What we recommend next", report.recommendations],
+              ] as const
+            )
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-sm text-muted">{k}</dt>
+                  <dd className="whitespace-pre-line">{v}</dd>
+                </div>
+              ))}
+          </dl>
+          {report.checklist_results.length ? (
+            <ul className="mt-4 space-y-1 border-t border-line pt-3 text-sm">
+              {report.checklist_results.map((c) => (
+                <li key={c.id} className="flex justify-between gap-3">
+                  <span>{c.label}</span>
+                  <span className="font-medium">
+                    {c.type === "check"
+                      ? c.value === true
+                        ? "Done"
+                        : "Not done"
+                      : c.value === null || c.value === undefined
+                        ? c.type === "photo"
+                          ? "Photos coming soon"
+                          : "—"
+                        : String(c.value)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {canWork && can("reports.submit") && underWay ? (
+        <Section title="Finish this job" id="finish" open={job.status === "in_progress"}>
+          <FinishForm jobId={job.id} status={job.status} version={job.version} items={parseChecklist(checklist)} />
+        </Section>
+      ) : null}
+
+      <Card className="!p-5 sm:!p-6">
+        <h2 className="mb-3 text-lg font-semibold">Team notes</h2>
+        {((messages ?? []) as Message[]).length ? (
+          <ul className="mb-4 space-y-3" data-testid="job-messages">
+            {((messages ?? []) as Message[]).map((m) => (
+              <li key={m.id} className="rounded-lg bg-canvas p-3">
+                <p className="whitespace-pre-line">{m.body}</p>
+                <p className="mt-1 text-xs text-muted">
+                  {(m.author_user_id && userNames.get(m.author_user_id)) || "Team member"} · {when(m.created_at)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mb-4 text-sm text-muted">No notes yet.</p>
+        )}
+        {canWork && job.status !== "cancelled" ? <NoteForm jobId={job.id} /> : null}
+      </Card>
+
+      {can("jobs.write") && officeMoves.some((a) => a.to !== "in_progress") ? (
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="mb-3 text-lg font-semibold">Next step</h2>
+          <div className="flex flex-wrap gap-3">
+            {officeMoves
+              .filter((a) => a.to !== "in_progress")
+              .map((a) => (
+                <MoveButton key={a.to} jobId={job.id} version={job.version} to={a.to} label={a.label} />
+              ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {canWork && !job.needs_attention && !["closed", "cancelled"].includes(job.status) ? (
+        <Section title="Something wrong? Tell the office">
+          <FlagForm jobId={job.id} />
+        </Section>
+      ) : null}
+
+      {isOwner && job.status === "completed" ? (
+        <Section title="Reopen this job">
+          <ReopenForm jobId={job.id} version={job.version} />
+        </Section>
+      ) : null}
 
       {can("jobs.write") && canReschedule(job.status) ? (
         <Section title="Move to another time">
@@ -336,13 +568,7 @@ export default async function JobPage({
             <li key={e.id} className="flex flex-wrap justify-between gap-2">
               <span>{describe(e)}</span>
               <time dateTime={e.occurred_at} className="text-muted">
-                {new Intl.DateTimeFormat("en-US", {
-                  timeZone: tz,
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                }).format(new Date(e.occurred_at))}
+                {when(e.occurred_at)}
               </time>
             </li>
           ))}
