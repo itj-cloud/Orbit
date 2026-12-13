@@ -72,6 +72,12 @@ export default async function NewJobPage({
       <div className="max-w-2xl space-y-6">
         {back}
         <PageHeader title="Schedule a job" description={`${customer.display_name} · ${formatAddress(p)}`} />
+        <p className="text-sm">
+          Does this happen on a regular pattern?{" "}
+          <Link href={`/app/schedules/new?property=${p.id}`} className="font-semibold underline">
+            Set up repeating visits instead
+          </Link>
+        </p>
         <JobForm
           customerId={p.customer_id}
           propertyId={p.id}

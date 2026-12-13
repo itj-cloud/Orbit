@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/tenant";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { setCustomerStatus } from "../actions";
 import { UpcomingVisits } from "../../jobs/upcoming-visits";
+import { RepeatingVisits } from "../../schedules/repeating-visits";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -84,6 +85,12 @@ export default async function CustomerPage({
       {saved ? <Alert tone="success">Saved.</Alert> : null}
       {note === "address" ? (
         <Alert tone="error">The customer was saved, but the address could not be. Please add it again.</Alert>
+      ) : null}
+      {note === "schedules" ? (
+        <Alert tone="error">
+          This customer has repeating visits. End them first (open them under Repeating visits), then archive the
+          customer.
+        </Alert>
       ) : null}
       {note === "open_jobs" ? (
         <Alert tone="error">This customer has upcoming jobs. Cancel those first, then archive the customer.</Alert>
@@ -182,6 +189,11 @@ export default async function CustomerPage({
       </section>
 
       <UpcomingVisits
+        tenant={tenant}
+        customerId={id}
+        bookable={!archived && properties.some((p) => p.status === "active")}
+      />
+      <RepeatingVisits
         tenant={tenant}
         customerId={id}
         bookable={!archived && properties.some((p) => p.status === "active")}

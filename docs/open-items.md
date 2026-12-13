@@ -34,4 +34,9 @@
 - "Let the customer know" on a moved or cancelled job is saved with the job's history; the actual emails start with
   M9/M14 once an email sending service is approved.
 - The technician's own day view (start, on my way, finish, photos) is M8. For now they see their jobs read-only.
-- Repeating visits (weekly pool cleaning and so on) are M7, next.
+- Repeating visits: "monthly on the 31st" (or 29th, 30th) falls on the last day of shorter months, instead of
+  skipping them. Say if skipping is preferred.
+- Repeating visits are booked 60 days ahead when saved, and topped up every hour by a scheduled database job
+  (pg_cron). The hosting database needs the pg_cron extension turned on (Supabase includes it at no extra cost).
+- "Bill once a month" is saved on repeating visits; the monthly invoice itself comes with invoices (M10, M11).
+- Repeating visits for one-off jobs made from an accepted quote come with quotes (M9).

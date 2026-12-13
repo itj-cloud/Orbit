@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { Alert, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { cancelJob, rescheduleJob, setJobStaff, updateJobNotes, type JobFormState } from "../actions";
+import { cancelJob, rescheduleJob, setJobStaff, skipVisit, updateJobNotes, type JobFormState } from "../actions";
 import { ConflictWarnings, StaffPicker, type StaffOption } from "../form-parts";
 
 function Messages({ state }: { state: JobFormState }) {
@@ -189,6 +189,32 @@ export function NotesForm({
         />
       </div>
       <SubmitButton pendingText="Saving…">Save notes</SubmitButton>
+    </form>
+  );
+}
+
+export function SkipForm({ jobId, version }: { jobId: string; version: number }) {
+  const [state, action] = useActionState<JobFormState, FormData>(skipVisit, {});
+  return (
+    <form action={action} className="space-y-4" noValidate>
+      <input type="hidden" name="job_id" value={jobId} />
+      <input type="hidden" name="version" value={version} />
+      <Messages state={state} />
+      <p className="text-sm text-muted">Only this visit is skipped. The other visits stay booked.</p>
+      <div className="space-y-1.5">
+        <label htmlFor="s_reason" className="block text-sm font-medium">
+          Reason (optional)
+        </label>
+        <input
+          id="s_reason"
+          name="reason"
+          maxLength={400}
+          placeholder="Like a holiday"
+          defaultValue={state.fields?.reason}
+          className={inputClass}
+        />
+      </div>
+      <SubmitButton pendingText="Skipping…">Skip this visit</SubmitButton>
     </form>
   );
 }

@@ -17,7 +17,7 @@ import { requireBusiness } from "@/lib/tenant";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { statusTone } from "../job-list";
 import { loadTeam, namesById } from "../staff-names";
-import { CancelForm, NotesForm, RescheduleForm, StaffForm } from "./forms";
+import { CancelForm, NotesForm, RescheduleForm, SkipForm, StaffForm } from "./forms";
 
 export const metadata: Metadata = { title: "Job" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,6 +36,9 @@ type Job = {
   notes_for_customer: string | null;
   version: number;
   created_at: string;
+  schedule_id: string | null;
+  occurrence_date: string | null;
+  is_exception: boolean;
 };
 type Line = { id: string; description: string; quantity: number; unit_price_cents: number };
 type Assignment = { membership_id: string; is_lead: boolean };
@@ -80,7 +83,7 @@ export default async function JobPage({
   const { data: job } = await supabase
     .from("jobs")
     .select(
-      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, subtotal_cents, notes_internal, notes_for_customer, version, created_at",
+      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, subtotal_cents, notes_internal, notes_for_customer, version, created_at, schedule_id, occurrence_date, is_exception",
     )
     .eq("id", id)
     .eq("business_id", current.id)
@@ -121,7 +124,9 @@ export default async function JobPage({
       case "status_change":
         return e.from_status
           ? `${jobStatusLabel(e.from_status)} → ${jobStatusLabel(e.to_status ?? "")}${e.data?.reason ? ` (${String(e.data.reason)})` : ""}`
-          : `Booked as ${jobStatusLabel(e.to_status ?? "")}`;
+          : e.data?.schedule_id
+            ? `Booked from repeating visits as ${jobStatusLabel(e.to_status ?? "").toLowerCase()}`
+            : `Booked as ${jobStatusLabel(e.to_status ?? "")}`;
       case "rescheduled":
         return `Moved from ${formatJobWhen(String(e.data?.from_start), String(e.data?.from_end), tz)}${
           e.data?.reason ? ` (${String(e.data.reason)})` : ""
@@ -153,6 +158,21 @@ export default async function JobPage({
       </PageHeader>
 
       {saved ? <Alert tone="success">Job saved.</Alert> : null}
+      {job.schedule_id ? (
+        <p className="rounded-lg border border-line bg-surface p-3 text-sm" data-testid="job-series">
+          Part of a repeating visit.{" "}
+          {can("jobs.read_all") ? (
+            <Link href={`/app/schedules/${job.schedule_id}`} className="font-semibold underline">
+              See all visits
+            </Link>
+          ) : null}
+          {job.is_exception ? (
+            <span className="block text-muted">
+              This visit was changed on its own, so series changes leave it alone.
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       {job.status === "cancelled" ? (
         <Alert tone="error">This job was cancelled{job.cancel_reason ? `: ${job.cancel_reason}` : "."}</Alert>
       ) : null}
@@ -294,6 +314,12 @@ export default async function JobPage({
               notes_for_customer: job.notes_for_customer ?? "",
             }}
           />
+        </Section>
+      ) : null}
+
+      {can("jobs.write") && job.schedule_id && canCancel(job.status) ? (
+        <Section title="Skip this visit">
+          <SkipForm jobId={job.id} version={job.version} />
         </Section>
       ) : null}
 
