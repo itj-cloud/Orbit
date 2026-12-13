@@ -22,7 +22,7 @@ export const ONBOARDING_STEPS = [
   { key: "hours", title: "Business hours", available: true },
   { key: "areas", title: "Service areas", available: true },
   { key: "team", title: "Team members", available: true },
-  { key: "services", title: "Services and prices", available: false },
+  { key: "services", title: "Services and prices", available: true },
   { key: "payments", title: "Getting paid", available: false },
   { key: "notifications", title: "Notifications", available: false },
 ] as const;

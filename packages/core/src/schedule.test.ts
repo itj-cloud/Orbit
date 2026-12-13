@@ -16,13 +16,15 @@ describe("times", () => {
 
 describe("setup progress", () => {
   it("counts done and skipped steps, ignoring steps not built yet", () => {
-    expect(onboardingProgress({})).toEqual({ finished: 0, total: 4, complete: false });
-    expect(onboardingProgress({ details: "done", hours: "skipped", services: "done" })).toEqual({
+    expect(onboardingProgress({})).toEqual({ finished: 0, total: 5, complete: false });
+    expect(onboardingProgress({ details: "done", hours: "skipped", payments: "done" })).toEqual({
       finished: 2,
-      total: 4,
+      total: 5,
       complete: false,
     });
-    expect(onboardingProgress({ details: "done", hours: "done", areas: "skipped", team: "done" }).complete).toBe(true);
+    expect(
+      onboardingProgress({ details: "done", hours: "done", areas: "skipped", team: "done", services: "done" }).complete,
+    ).toBe(true);
   });
 });
 

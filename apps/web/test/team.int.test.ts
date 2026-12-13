@@ -11,7 +11,7 @@ describe("business setup and team", () => {
 
     const home = await html(ana.get("/app"));
     expect(home).toContain("Finish setting up");
-    expect(home).toContain("0 of 4 steps done");
+    expect(home).toContain("0 of 5 steps done");
 
     const setup = await ana.get("/app/setup");
     expect(setup.status).toBe(200);
@@ -32,7 +32,7 @@ describe("business setup and team", () => {
     expect(await html(ana.get("/app/team"))).toContain("Invite someone");
 
     await ana.sb.rpc("set_onboarding_step", { p_business_id: biz, p_step: "hours", p_state: "done" });
-    expect(await html(ana.get("/app"))).toContain("1 of 4 steps done");
+    expect(await html(ana.get("/app"))).toContain("1 of 5 steps done");
   });
 
   it("lets an invited technician join, with only the access a technician should have", async () => {

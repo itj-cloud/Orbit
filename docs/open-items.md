@@ -18,4 +18,7 @@
   (needs an email sending service, which costs money past its free tier).
 - Business logo upload comes with M15 Photos and files (needs file storage).
 - Service areas by distance from a point are supported in the database; the screen offers ZIP codes only for now.
+- Services from the industry template start as "quote needed" because the templates carry no prices; the owner sets
+  each price (or keeps quoting) on the Services screen.
+- Tax rates: Orbit stores the rate the owner enters; it does not look up local rates (a tax service would cost money).
 - Owner two-step sign-in (plan recommends before paid launch): M18.

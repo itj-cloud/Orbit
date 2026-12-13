@@ -48,6 +48,12 @@ export default async function AppHome() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Link href="/app/services" className={tile}>
+          <h2 className="font-semibold">Services</h2>
+          <p className="text-sm text-muted">
+            {can("catalog.write") ? "What you offer and what you charge." : "The services your business offers."}
+          </p>
+        </Link>
         <Link href="/app/team" className={tile}>
           <h2 className="font-semibold">Team</h2>
           <p className="text-sm text-muted">
