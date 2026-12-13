@@ -48,6 +48,16 @@ export default async function AppHome() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {can("jobs.read_all") || can("jobs.read_assigned") ? (
+          <Link href="/app/schedule" className={tile}>
+            <h2 className="font-semibold">Schedule</h2>
+            <p className="text-sm text-muted">
+              {can("jobs.read_all")
+                ? "Book jobs and see everyone's day, week and month."
+                : "The jobs you're booked on."}
+            </p>
+          </Link>
+        ) : null}
         {can("customers.read") ? (
           <Link href="/app/customers" className={tile}>
             <h2 className="font-semibold">Customers</h2>
@@ -77,7 +87,7 @@ export default async function AppHome() {
           </Link>
         ) : null}
       </div>
-      <p className="text-sm text-muted">Customers, scheduling and invoices are coming next.</p>
+      <p className="text-sm text-muted">Quotes and invoices are coming next.</p>
 
       {can("business.billing") ? (
         <p className="text-sm text-muted">

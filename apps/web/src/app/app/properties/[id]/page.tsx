@@ -9,6 +9,7 @@ import { setPropertyStatus } from "../../customers/actions";
 import { PropertyForm } from "../../customers/property-form";
 import { loadStaffChoices } from "../../customers/staff";
 import { RevealEntryCode } from "./reveal";
+import { UpcomingVisits } from "../../jobs/upcoming-visits";
 
 export const metadata: Metadata = { title: "Place" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,12 +21,13 @@ export default async function PropertyPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; note?: string }>;
 }) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, note } = await searchParams;
   if (!UUID.test(id)) notFound();
-  const { supabase, current, can } = await requirePermission("customers.read");
+  const tenant = await requirePermission("customers.read");
+  const { supabase, current, can } = tenant;
   const edit = can("customers.write");
 
   const { data: p } = await supabase
@@ -58,6 +60,9 @@ export default async function PropertyPage({
       </p>
       <PageHeader title={p.label || typeLabel} description={formatAddress(p)} />
       {saved ? <Alert tone="success">Saved.</Alert> : null}
+      {note === "open_jobs" ? (
+        <Alert tone="error">This place has upcoming jobs. Cancel those first, then archive it.</Alert>
+      ) : null}
       {archived ? <Alert tone="error">This place is archived. Its history stays.</Alert> : null}
 
       <Card className="!p-5 sm:!p-6">
@@ -82,12 +87,7 @@ export default async function PropertyPage({
         ) : null}
       </Card>
 
-      <Card className="!p-5">
-        <h2 className="font-semibold">Service history</h2>
-        <p className="mt-1 text-sm text-muted">
-          Visits, reports and photos for this address will show here once scheduling is added.
-        </p>
-      </Card>
+      <UpcomingVisits tenant={tenant} propertyId={id} bookable={!archived && customer?.status !== "archived"} />
 
       {edit && !archived ? (
         <section aria-labelledby="edit-place" className="space-y-3">

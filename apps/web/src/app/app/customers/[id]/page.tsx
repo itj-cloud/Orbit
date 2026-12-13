@@ -5,6 +5,7 @@ import { CONTACT_PREFS, PROPERTY_TYPES, formatAddress, formatPhoneUS, mapsLink }
 import { requirePermission } from "@/lib/tenant";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { setCustomerStatus } from "../actions";
+import { UpcomingVisits } from "../../jobs/upcoming-visits";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -39,7 +40,8 @@ export default async function CustomerPage({
   const { id } = await params;
   const { saved, note } = await searchParams;
   if (!UUID.test(id)) notFound();
-  const { supabase, current, can } = await requirePermission("customers.read");
+  const tenant = await requirePermission("customers.read");
+  const { supabase, current, can } = tenant;
   const edit = can("customers.write");
 
   const { data: c } = await supabase
@@ -82,6 +84,9 @@ export default async function CustomerPage({
       {saved ? <Alert tone="success">Saved.</Alert> : null}
       {note === "address" ? (
         <Alert tone="error">The customer was saved, but the address could not be. Please add it again.</Alert>
+      ) : null}
+      {note === "open_jobs" ? (
+        <Alert tone="error">This customer has upcoming jobs. Cancel those first, then archive the customer.</Alert>
       ) : null}
       {note === "code" ? (
         <Alert tone="error">
@@ -176,10 +181,11 @@ export default async function CustomerPage({
         )}
       </section>
 
-      <Card className="!p-5">
-        <h2 className="font-semibold">Visits, quotes and invoices</h2>
-        <p className="mt-1 text-sm text-muted">These will show here once scheduling and billing are added to Orbit.</p>
-      </Card>
+      <UpcomingVisits
+        tenant={tenant}
+        customerId={id}
+        bookable={!archived && properties.some((p) => p.status === "active")}
+      />
 
       {edit ? (
         <form action={setCustomerStatus} className="border-t border-line pt-4">

@@ -245,9 +245,14 @@ export async function setCustomerStatus(form: FormData) {
   const customerId = id(field(form, "id"));
   const status = field(form, "status") === "archived" ? "archived" : "active";
   if (!customerId) return;
-  await supabase.from("customers").update({ status }).eq("id", customerId).eq("business_id", current.id);
+  const { error } = await supabase
+    .from("customers")
+    .update({ status })
+    .eq("id", customerId)
+    .eq("business_id", current.id);
   revalidatePath("/app/customers");
-  redirect(`/app/customers/${customerId}`);
+  // The database refuses to archive someone with upcoming jobs, so none are left behind.
+  redirect(`/app/customers/${customerId}${error ? "?note=open_jobs" : ""}`);
 }
 
 // Properties ----------------------------------------------------------------------------------------
@@ -307,9 +312,13 @@ export async function setPropertyStatus(form: FormData) {
   const propertyId = id(field(form, "id"));
   const status = field(form, "status") === "archived" ? "archived" : "active";
   if (!propertyId) return;
-  await supabase.from("properties").update({ status }).eq("id", propertyId).eq("business_id", current.id);
+  const { error } = await supabase
+    .from("properties")
+    .update({ status })
+    .eq("id", propertyId)
+    .eq("business_id", current.id);
   revalidatePath(`/app/properties/${propertyId}`);
-  redirect(`/app/properties/${propertyId}`);
+  redirect(`/app/properties/${propertyId}${error ? "?note=open_jobs" : ""}`);
 }
 
 export type RevealState = { code?: string; error?: string };
