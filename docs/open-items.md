@@ -29,3 +29,9 @@
 - Field staff will see customers, places and entry codes for their own jobs on the job day once jobs exist (M6, M8).
 - Spreadsheet import keeps the checked rows in the database until Import is pressed, instead of storing the file
   (file storage comes with M15). Up to 5000 rows or 2 MB per file.
+- Jobs can be given to any active team member, not only field staff, so an owner working alone can book
+  themselves. Field staff are listed first. Say if only field staff should be choosable.
+- "Let the customer know" on a moved or cancelled job is saved with the job's history; the actual emails start with
+  M9/M14 once an email sending service is approved.
+- The technician's own day view (start, on my way, finish, photos) is M8. For now they see their jobs read-only.
+- Repeating visits (weekly pool cleaning and so on) are M7, next.
