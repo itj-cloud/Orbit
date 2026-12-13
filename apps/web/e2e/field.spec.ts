@@ -56,7 +56,8 @@ test("a worker starts a job, finishes it with no signal, and it sends once they'
   await page.getByLabel("Work done").fill("Checked the pump and filter");
   await page.getByLabel("Notes for the customer").fill("All good today");
   await page.getByTestId("finish-form").getByRole("button", { name: "Finish job" }).click();
-  await expect(page.getByText("No signal. Saved on this phone")).toBeVisible();
+  await expect(page.getByText("Finished. The report is saved on this phone")).toBeVisible();
+  await expect(page.getByTestId("job-status").first()).toContainText("Completed");
   await expect(page.getByTestId("field-sync-banner")).toContainText("1 update");
 
   // Back online: it sends by itself.
