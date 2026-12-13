@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Orbit design tokens. One accent colour, high contrast text, large touch targets. */
+@theme {
+  --color-ink: #16181d;
+  --color-muted: #5b6270;
+  --color-line: #e3e5ea;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-accent: #2f4ad8;
+  --color-accent-ink: #ffffff;
+  --color-danger: #b42318;
+  --color-success: #067647;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
