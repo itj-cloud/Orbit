@@ -22,3 +22,10 @@
   each price (or keeps quoting) on the Services screen.
 - Tax rates: Orbit stores the rate the owner enters; it does not look up local rates (a tax service would cost money).
 - Owner two-step sign-in (plan recommends before paid launch): M18.
+- Address lookup for map pins (FR-PRP-04) needs a paid lookup service (Mapbox or Google); not added without approval.
+  Directions links open the phone's map app with the typed address, which costs nothing.
+- Entry codes need the APP_ENCRYPTION_KEY setting (32 random bytes) in each hosted environment. Without it, the screens
+  say codes are off. Losing the key means saved codes can't be opened, so it must be stored safely.
+- Field staff will see customers, places and entry codes for their own jobs on the job day once jobs exist (M6, M8).
+- Spreadsheet import keeps the checked rows in the database until Import is pressed, instead of storing the file
+  (file storage comes with M15). Up to 5000 rows or 2 MB per file.

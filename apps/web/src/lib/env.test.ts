@@ -15,6 +15,20 @@ describe("env", () => {
     expect(() => parsePublicEnv({})).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
   });
 
+  it("treats a blank line as not set, and checks the entry-code key's size", () => {
+    const blanks = {
+      STRIPE_SECRET_KEY: "",
+      STRIPE_WEBHOOK_SECRET: "",
+      SUPABASE_SERVICE_ROLE_KEY: "",
+      APP_ENCRYPTION_KEY: "",
+    };
+    expect(parseServerEnv({ ...good, ...blanks }).APP_ENCRYPTION_KEY).toBeUndefined();
+    expect(parseServerEnv({ ...good }).APP_ENCRYPTION_KEY_VERSION).toBe(1);
+    const key = Buffer.alloc(32, 7).toString("base64");
+    expect(parseServerEnv({ ...good, APP_ENCRYPTION_KEY: key }).APP_ENCRYPTION_KEY).toBe(key);
+    expect(() => parseServerEnv({ ...good, APP_ENCRYPTION_KEY: "too-short" })).toThrow(/APP_ENCRYPTION_KEY/);
+  });
+
   it("rejects a Stripe key that is not a secret key", () => {
     expect(() => parseServerEnv({ ...good, STRIPE_SECRET_KEY: "pk_test_123" })).toThrow(/STRIPE_SECRET_KEY/);
   });

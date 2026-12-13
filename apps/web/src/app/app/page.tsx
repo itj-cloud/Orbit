@@ -48,6 +48,12 @@ export default async function AppHome() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {can("customers.read") ? (
+          <Link href="/app/customers" className={tile}>
+            <h2 className="font-semibold">Customers</h2>
+            <p className="text-sm text-muted">People you work for, their addresses and how to get in.</p>
+          </Link>
+        ) : null}
         <Link href="/app/services" className={tile}>
           <h2 className="font-semibold">Services</h2>
           <p className="text-sm text-muted">

@@ -4,3 +4,4 @@ export * from "./slug";
 export * from "./contact";
 export * from "./schedule";
 export * from "./catalog";
+export * from "./customers";

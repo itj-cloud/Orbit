@@ -11,6 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? [
         { href: "/app", label: "Home" },
         ...(can("settings.write") ? [{ href: "/app/setup", label: "Setup" }] : []),
+        ...(can("customers.read") ? [{ href: "/app/customers", label: "Customers" }] : []),
         { href: "/app/services", label: "Services" },
         { href: "/app/team", label: "Team" },
         ...(can("settings.write") ? [{ href: "/app/settings", label: "Settings" }] : []),

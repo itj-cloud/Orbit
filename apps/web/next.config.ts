@@ -11,6 +11,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   transpilePackages: ["@orbit/core"],
   poweredByHeader: false,
+  // Customer spreadsheets can be up to 2 MB (MAX_IMPORT_BYTES); the default limit is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
