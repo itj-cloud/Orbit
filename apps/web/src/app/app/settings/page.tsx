@@ -10,7 +10,7 @@ import { InvoiceSettingsForm } from "../invoices/settings-form";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { supabase, current } = await requirePermission("settings.write");
+  const { supabase, current, can } = await requirePermission("settings.write");
   const { data: b } = await supabase
     .from("businesses")
     .select(
@@ -30,6 +30,11 @@ export default async function SettingsPage() {
           <Link href="/app/settings/areas" className="rounded-lg border border-line px-3 py-2 hover:bg-canvas">
             Service areas
           </Link>
+          {can("stripe.manage") ? (
+            <Link href="/app/settings/payments" className="rounded-lg border border-line px-3 py-2 hover:bg-canvas">
+              Card payments
+            </Link>
+          ) : null}
         </div>
       </PageHeader>
       <Card>

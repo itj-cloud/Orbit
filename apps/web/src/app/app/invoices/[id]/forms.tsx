@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import {
   copyInvoiceLink,
   recordPayment,
+  refundPayment,
   remindInvoice,
   sendInvoice,
   voidInvoice,
@@ -242,6 +243,60 @@ export function VoidForm({ id, version }: { id: string; version: number }) {
       </p>
       <div className="flex flex-wrap gap-2">
         <SubmitButton pendingText="Cancelling…">Yes, cancel the invoice</SubmitButton>
+        <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-lg px-4 font-semibold">
+          Keep it
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function RefundForm({ invoiceId, paymentId, max }: { invoiceId: string; paymentId: string; max: string }) {
+  const [state, action] = useActionState<InvoiceFormState, FormData>(refundPayment, {});
+  const [open, setOpen] = useState(false);
+  if (state.message) return <p className="text-sm text-success">{state.message}</p>;
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-12 rounded-lg px-3 text-sm font-semibold text-danger hover:bg-danger/5"
+      >
+        Refund
+      </button>
+    );
+  }
+  return (
+    <form action={action} className="mt-2 w-full space-y-2 rounded-lg border border-line p-3">
+      <Hidden values={{ invoice_id: invoiceId, payment_id: paymentId }} />
+      {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      <label htmlFor={`refund_amount_${paymentId}`} className="block text-sm font-medium">
+        Amount to refund (up to ${max})
+      </label>
+      <input
+        id={`refund_amount_${paymentId}`}
+        name="amount"
+        inputMode="decimal"
+        required
+        defaultValue={state.fields?.amount ?? max}
+        className={inputClass}
+      />
+      <label htmlFor={`refund_reason_${paymentId}`} className="block text-sm font-medium">
+        Reason (only your team sees this)
+      </label>
+      <input
+        id={`refund_reason_${paymentId}`}
+        name="reason"
+        maxLength={500}
+        defaultValue={state.fields?.reason ?? ""}
+        className={inputClass}
+      />
+      <p className="text-sm text-muted">
+        The money goes back to the customer&apos;s card and can&apos;t be taken back. What&apos;s refunded counts as
+        owed again on this invoice.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton pendingText="Refunding…">Refund to card</SubmitButton>
         <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-lg px-4 font-semibold">
           Keep it
         </button>

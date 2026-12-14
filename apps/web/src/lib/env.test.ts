@@ -43,4 +43,33 @@ describe("env", () => {
     expect(() => parseServerEnv({ ...good, EMAIL_SMTP_URL: "http://mail.test" })).toThrow(/EMAIL_SMTP_URL/);
     expect(() => parseServerEnv({ ...good, CRON_SECRET: "short" })).toThrow(/CRON_SECRET/);
   });
+
+  it("checks Stripe keys and keeps test and live apart", () => {
+    const stripe = {
+      STRIPE_SECRET_KEY: "sk_test_" + "a".repeat(20),
+      STRIPE_PUBLISHABLE_KEY: "pk_test_" + "b".repeat(20),
+      STRIPE_WEBHOOK_SECRET: "whsec_" + "c".repeat(20),
+    };
+    expect(parseServerEnv({ ...good, ...stripe }).APP_ENV).toBe("development");
+    expect(() => parseServerEnv({ ...good, ...stripe, STRIPE_PUBLISHABLE_KEY: "sk_test_x" })).toThrow(
+      /STRIPE_PUBLISHABLE_KEY/,
+    );
+    expect(() => parseServerEnv({ ...good, ...stripe, STRIPE_PUBLISHABLE_KEY: "pk_live_x" })).toThrow(/same mode/);
+    // A real server refuses test keys and the test stand-in; test servers refuse live keys.
+    expect(() => parseServerEnv({ ...good, ...stripe, APP_ENV: "production" })).toThrow(/test keys/);
+    expect(() => parseServerEnv({ ...good, APP_ENV: "production", STRIPE_API_URL: "http://localhost:12111" })).toThrow(
+      /tests only/,
+    );
+    expect(() =>
+      parseServerEnv({ ...good, STRIPE_SECRET_KEY: "sk_live_x", STRIPE_PUBLISHABLE_KEY: "pk_live_y" }),
+    ).toThrow(/APP_ENV is production/);
+    expect(
+      parseServerEnv({
+        ...good,
+        APP_ENV: "production",
+        STRIPE_SECRET_KEY: "rk_live_x",
+        STRIPE_PUBLISHABLE_KEY: "pk_live_y",
+      }).STRIPE_SECRET_KEY,
+    ).toBe("rk_live_x");
+  });
 });

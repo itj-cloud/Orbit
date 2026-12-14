@@ -6,6 +6,7 @@ import {
   balanceCents,
   canEditInvoice,
   centsToInput,
+  disputeLabel,
   dueText,
   formatClock,
   formatLongDate,
@@ -15,6 +16,8 @@ import {
   invoiceStatusTone,
   isUnpaid,
   paymentMethodLabel,
+  refundableCents,
+  refundStatusLabel,
   zonedDate,
 } from "@orbit/core";
 import { requirePermission } from "@/lib/tenant";
@@ -22,7 +25,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { isId } from "../../jobs/form-read";
 import { loadFormChoices, loadTaxRates } from "../../estimates/data";
 import { EMAIL_NAMES, loadInvoice } from "../data";
-import { CopyLinkForm, PaymentForm, RemindForm, RemovePaymentForm, SendForm, VoidForm } from "./forms";
+import { CopyLinkForm, PaymentForm, RefundForm, RemindForm, RemovePaymentForm, SendForm, VoidForm } from "./forms";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -51,7 +54,7 @@ export default async function InvoicePage({
   const { supabase, current, can } = await requirePermission("finance.read");
   const loaded = await loadInvoice(supabase, current.id, id);
   if (!loaded) notFound();
-  const { invoice, lines, payments, jobIds } = loaded;
+  const { invoice, lines, payments, refunds, jobIds } = loaded;
   const tz = current.timezone;
 
   const [{ data: customer }, taxes, { data: messages }, choices, { data: jobs }] = await Promise.all([
@@ -73,6 +76,14 @@ export default async function InvoicePage({
   const liveJobs =
     invoice.status === "void" ? [] : ((jobs ?? []) as { id: string; title: string | null; scheduled_start: string }[]);
   const goodPayments = payments.filter((p) => p.status === "succeeded");
+  const refundLeft = (p: (typeof payments)[number]) =>
+    refundableCents(
+      p.amount_cents,
+      p.tip_cents,
+      refunds
+        .filter((r) => r.payment_id === p.id && (r.status === "pending" || r.status === "succeeded"))
+        .reduce((sum, r) => sum + r.amount_cents, 0),
+    );
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -229,9 +240,29 @@ export default async function InvoicePage({
                     {p.note ? ` · ${p.note}` : ""}
                     {p.status === "voided" ? ` · Removed${p.void_reason ? `: ${p.void_reason}` : ""}` : ""}
                   </span>
+                  {p.tip_cents ? <span className="block text-muted">Plus a {money(p.tip_cents)} tip</span> : null}
+                  {refunds
+                    .filter((r) => r.payment_id === p.id)
+                    .map((r) => (
+                      <span
+                        key={r.id}
+                        className={`block ${r.status === "failed" ? "text-danger" : "text-muted"}`}
+                        data-testid="refund"
+                      >
+                        {refundStatusLabel(r.status)}: {money(r.amount_cents)}
+                        {r.reason ? ` · ${r.reason}` : ""}
+                        {r.status === "failed" && r.failure ? ` · ${r.failure}` : ""}
+                      </span>
+                    ))}
+                  {p.dispute_status ? (
+                    <span className="block font-semibold text-danger">{disputeLabel(p.dispute_status)}</span>
+                  ) : null}
                 </span>
                 {p.status === "succeeded" && p.method !== "card" && can("payments.refund") ? (
                   <RemovePaymentForm invoiceId={invoice.id} paymentId={p.id} />
+                ) : null}
+                {p.status === "succeeded" && p.method === "card" && can("payments.refund") && refundLeft(p) > 0 ? (
+                  <RefundForm invoiceId={invoice.id} paymentId={p.id} max={centsToInput(refundLeft(p))} />
                 ) : null}
               </li>
             ))}

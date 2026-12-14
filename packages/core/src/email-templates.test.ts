@@ -110,4 +110,37 @@ describe("email templates", () => {
     expect(formatLongDate("nope")).toBe("");
     expect(absoluteLink("https://o.test", "/x?y=1")).toBe("https://o.test/x?y=1");
   });
+
+  it("writes a card payment receipt with the tip apart and what's left", () => {
+    const r = renderEmail(
+      "payment_receipt",
+      {
+        number: 7,
+        title: null,
+        currency: "USD",
+        customer_name: "Sam",
+        business_name: "Alpha Pools",
+        business_email: "hi@alpha.test",
+        payment_cents: 10000,
+        tip_cents: 1500,
+        balance_cents: 0,
+        paid_on: "2027-01-04",
+        link_path: "/i/abc",
+      },
+      "https://o.test",
+    )!;
+    expect(r.subject).toBe("Your receipt from Alpha Pools");
+    expect(r.text).toContain("received your card payment of $115.00 on January 4, 2027");
+    expect(r.text).toContain("$100.00 for your invoice #7 and a $15.00 tip");
+    expect(r.text).toContain("paid in full");
+    expect(r.text).toContain("https://o.test/i/abc");
+    expect(r.replyTo).toBe("hi@alpha.test");
+    const part = renderEmail(
+      "payment_receipt",
+      { payment_cents: 4000, balance_cents: 6000, link_path: "/i/x" },
+      "https://o.test",
+    )!;
+    expect(part.text).toContain("$60.00 is still owed");
+    expect(renderEmail("payment_receipt", { payment_cents: 1 }, "https://o.test")).toBeNull();
+  });
 });
