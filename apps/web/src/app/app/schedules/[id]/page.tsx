@@ -10,9 +10,12 @@ import {
   formatDuration,
   formatMoney,
   formatShortDate,
+  formatMonth,
   formatTime,
+  invoiceStatusLabel,
   lineTotal,
   parseRRule,
+  previousMonth,
   recurrenceToForm,
   zonedDate,
 } from "@orbit/core";
@@ -23,6 +26,7 @@ import { loadTeam, namesById } from "../../jobs/staff-names";
 import type { ServiceOption } from "../../jobs/form-parts";
 import { ScheduleForm } from "../schedule-form";
 import { EndForm, PauseForm } from "./status-forms";
+import { BillMonthForm } from "../../invoices/bill-forms";
 
 export const metadata: Metadata = { title: "Repeating visits" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,6 +134,18 @@ export default async function SchedulePage({
   const total = items.reduce((sum, l) => sum + lineTotal(l.unit_price_cents, Number(l.quantity)), 0);
   const statusLabel = SCHEDULE_STATUSES.find((x) => x.key === s.status)?.label ?? s.status;
   const editable = can("jobs.write") && s.status !== "ended";
+  const monthly = s.billing_mode === "monthly" && can("finance.read");
+  const { data: monthInvoices } = monthly
+    ? await supabase
+        .from("invoices")
+        .select("id, number, status, period_start, total_cents")
+        .eq("business_id", current.id)
+        .eq("schedule_id", s.id)
+        .neq("status", "void")
+        .order("period_start", { ascending: false })
+        .limit(12)
+    : { data: [] };
+  const prevMonth = previousMonth(zonedDate(new Date(), current.timezone)).slice(0, 7);
 
   // Fill the change form with what the series does now, starting today (or its first date if that's later).
   const services = (svc ?? []) as ServiceOption[];
@@ -271,6 +287,37 @@ export default async function SchedulePage({
       </Card>
 
       <UpcomingVisits tenant={tenant} scheduleId={s.id} bookable={false} title="Next visits" />
+
+      {monthly ? (
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="mb-1 text-lg font-semibold">Monthly invoices</h2>
+          <p className="mb-4 text-sm text-muted">
+            On the 1st, we make a draft invoice for last month&apos;s visits for you to check and send. You can also
+            bill a month yourself.
+          </p>
+          {(monthInvoices ?? []).length ? (
+            <ul className="mb-4 space-y-1 text-sm">
+              {(
+                monthInvoices as {
+                  id: string;
+                  number: number;
+                  status: string;
+                  period_start: string | null;
+                  total_cents: number;
+                }[]
+              ).map((i) => (
+                <li key={i.id}>
+                  <Link href={`/app/invoices/${i.id}`} className="inline-flex min-h-12 items-center underline">
+                    #{i.number} · {i.period_start ? formatMonth(i.period_start) : "Invoice"} ·{" "}
+                    {formatMoney(i.total_cents)} · {invoiceStatusLabel(i.status)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {can("finance.write") ? <BillMonthForm scheduleId={s.id} defaultMonth={prevMonth} /> : null}
+        </Card>
+      ) : null}
 
       {editable ? (
         <>

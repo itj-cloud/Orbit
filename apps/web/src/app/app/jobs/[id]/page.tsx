@@ -20,6 +20,8 @@ import {
 import { requireBusiness } from "@/lib/tenant";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { loadTeam, namesById, namesByUser } from "../staff-names";
+import { liveInvoiceForJob } from "../../invoices/data";
+import { BillJobButton } from "../../invoices/bill-forms";
 import { EntryCodeButton, FieldButtons, FinishForm, LiveStatus, NoteForm } from "../field-parts";
 import {
   CancelForm,
@@ -45,7 +47,6 @@ type Job = {
   scheduled_start: string;
   scheduled_end: string;
   cancel_reason: string | null;
-  subtotal_cents: number;
   notes_internal: string | null;
   notes_for_customer: string | null;
   version: number;
@@ -81,7 +82,8 @@ type Report = {
   times_submitted: number;
 };
 type Message = { id: string; body: string; author_user_id: string | null; created_at: string };
-type Line = { id: string; description: string; quantity: number; unit_price_cents: number };
+type Line = { id: string; description: string; quantity: number };
+type Prices = { job_id: string; subtotal_cents: number; lines: { id: string; unit_price_cents: number }[] };
 type Assignment = { membership_id: string; is_lead: boolean };
 type Event = {
   id: string;
@@ -134,7 +136,7 @@ export default async function JobPage({
   const { data: job } = await supabase
     .from("jobs")
     .select(
-      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, subtotal_cents, notes_internal, notes_for_customer, version, created_at, schedule_id, occurrence_date, is_exception, needs_attention, attention_reason, completed_at",
+      "id, status, title, customer_id, property_id, scheduled_start, scheduled_end, cancel_reason, notes_internal, notes_for_customer, version, created_at, schedule_id, occurrence_date, is_exception, needs_attention, attention_reason, completed_at",
     )
     .eq("id", id)
     .eq("business_id", current.id)
@@ -151,12 +153,9 @@ export default async function JobPage({
     { data: messages },
     { data: checklist },
     { data: business },
+    { data: priceRows },
   ] = await Promise.all([
-    supabase
-      .from("job_line_items")
-      .select("id, description, quantity, unit_price_cents")
-      .eq("job_id", id)
-      .order("sort_order"),
+    supabase.from("job_line_items").select("id, description, quantity").eq("job_id", id).order("sort_order"),
     supabase.from("job_assignments").select("membership_id, is_lead").eq("job_id", id),
     supabase
       .from("job_status_events")
@@ -181,6 +180,8 @@ export default async function JobPage({
       .limit(200),
     supabase.rpc("job_checklist", { p_job_id: id }),
     supabase.from("businesses").select("settings").eq("id", current.id).maybeSingle(),
+    // Prices come from a lookup that gives field staff nothing, so they never reach the phone.
+    supabase.rpc("job_prices", { p_job_ids: [id] }),
   ]);
   const place = ((places ?? []) as Place[])[0] ?? null;
   const hidden = hiddenSteps(business?.settings);
@@ -192,8 +193,12 @@ export default async function JobPage({
   const office = can("customers.read");
   const mine = staff.some((s) => s.membership_id === current.membership_id);
   const canWork = can("jobs.write") || (can("jobs.update_assigned") && mine);
-  const showPrices = can("finance.read") || can("jobs.write");
+  const prices = ((priceRows ?? []) as Prices[])[0] ?? null;
+  const showPrices = prices !== null;
+  const unitPrice = new Map((prices?.lines ?? []).map((l) => [l.id, l.unit_price_cents]));
   const isOwner = current.role_key === "owner" || current.role_key === "admin";
+  const billable = ["completed", "awaiting_payment", "closed"].includes(job.status);
+  const billed = can("finance.read") && billable ? await liveInvoiceForJob(supabase, job.id) : null;
   const today = zonedDate(new Date().toISOString(), tz) === zonedDate(job.scheduled_start, tz);
   const underWay = ["assigned", "en_route", "in_progress"].includes(job.status);
   const officeMoves = jobActions(job.status, hidden).filter((a) => a.who === "office");
@@ -391,18 +396,19 @@ export default async function JobPage({
                 {Number(l.quantity) !== 1 ? (
                   <span className="text-muted">
                     {" "}
-                    · {Number(l.quantity)} × {formatMoney(l.unit_price_cents)}
+                    · {Number(l.quantity)}
+                    {showPrices ? <> × {formatMoney(unitPrice.get(l.id) ?? 0)}</> : null}
                   </span>
                 ) : null}
               </span>
-              {showPrices ? <span>{formatMoney(lineTotal(l.unit_price_cents, Number(l.quantity)))}</span> : null}
+              {showPrices ? <span>{formatMoney(lineTotal(unitPrice.get(l.id) ?? 0, Number(l.quantity)))}</span> : null}
             </li>
           ))}
         </ul>
         {showPrices ? (
           <p className="mt-2 flex justify-between border-t border-line pt-2 font-semibold">
             <span>Total before tax</span>
-            <span data-testid="job-total">{formatMoney(job.subtotal_cents)}</span>
+            <span data-testid="job-total">{formatMoney(prices?.subtotal_cents ?? 0)}</span>
           </p>
         ) : null}
       </Card>
@@ -481,6 +487,30 @@ export default async function JobPage({
         )}
         {canWork && job.status !== "cancelled" ? <NoteForm jobId={job.id} /> : null}
       </Card>
+
+      {can("finance.read") && billable && (billed || can("finance.write")) ? (
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="mb-3 text-lg font-semibold">Billing</h2>
+          {billed ? (
+            <p>
+              This job is on{" "}
+              <Link href={`/app/invoices/${billed.id}`} className="font-semibold underline">
+                invoice #{billed.number}
+              </Link>
+              .
+            </p>
+          ) : job.status === "closed" ? (
+            <p className="text-muted">This job is closed and isn&apos;t on an invoice.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted">
+                Puts this job&apos;s services and prices on a draft invoice you can check before sending.
+              </p>
+              <BillJobButton jobId={job.id} />
+            </>
+          )}
+        </Card>
+      ) : null}
 
       {can("jobs.write") && officeMoves.some((a) => a.to !== "in_progress") ? (
         <Card className="!p-5 sm:!p-6">

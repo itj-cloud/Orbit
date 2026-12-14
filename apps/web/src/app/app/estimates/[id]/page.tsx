@@ -17,6 +17,7 @@ import { isId } from "../../jobs/form-read";
 import { loadTeam } from "../../jobs/staff-names";
 import { badgeTone, loadFormChoices, loadQuote, loadTaxRates } from "../data";
 import { ConvertForms, CopyLinkForm, SendForm, VoidForm } from "./forms";
+import { InvoiceFromQuoteButton } from "../../invoices/bill-forms";
 
 export const metadata: Metadata = { title: "Quote" };
 
@@ -138,6 +139,10 @@ export default async function QuotePage({
             <Link href={`/app/schedules/${quote.converted_schedule_id}`} className="font-semibold underline">
               repeating visits
             </Link>
+          ) : quote.converted_invoice_id && can("finance.read") ? (
+            <Link href={`/app/invoices/${quote.converted_invoice_id}`} className="font-semibold underline">
+              an invoice
+            </Link>
           ) : (
             "work"
           )}
@@ -254,6 +259,15 @@ export default async function QuotePage({
           staff={team.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name, field: t.field }))}
           today={today}
         />
+      ) : null}
+      {write && quote.status === "approved" ? (
+        <Card className="!p-5 sm:!p-6">
+          <h2 className="mb-1 text-lg font-semibold">Bill it without booking</h2>
+          <p className="mb-4 text-sm text-muted">
+            For work that&apos;s already done. The approved items and prices go on a draft invoice.
+          </p>
+          <InvoiceFromQuoteButton estimateId={quote.id} version={quote.version} />
+        </Card>
       ) : null}
       {write && quote.status === "approved" ? <VoidForm id={quote.id} version={quote.version} /> : null}
 

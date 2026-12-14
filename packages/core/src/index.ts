@@ -11,3 +11,4 @@ export * from "./field";
 export * from "./offline-queue";
 export * from "./quotes";
 export * from "./email-templates";
+export * from "./invoices";

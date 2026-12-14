@@ -303,6 +303,7 @@ select throws_ok($$ select public.convert_estimate_to_job(pg_temp.kv('e3')::uuid
 insert into k select 'job1', public.convert_estimate_to_job(pg_temp.kv('e1')::uuid, 3, null, pg_temp.kv('later')::timestamptz,
   pg_temp.kv('later')::timestamptz + interval '2 hours', jsonb_build_array(jsonb_build_object('membership_id', pg_temp.kv('tia_m'))),
   true)->>'job_id';
+reset role;  -- prices are hidden from the table for signed-in users; check the stored values directly
 select results_eq($$ select estimate_id::text, source, subtotal_cents, status from public.jobs where id = pg_temp.kv('job1')::uuid $$,
   format($$ values (%L, 'estimate', 33000::bigint, 'assigned') $$, pg_temp.kv('e1')),
   'the job links back to the quote, with the approved lines'' total, and Tia is on it');
@@ -311,6 +312,7 @@ select results_eq($$ select description, quantity, unit_price_cents, service_id 
   $$ values ('Pump repair', 1.00, 20000::bigint, true, true), ('Filter cartridge', 2.00, 5000::bigint, false, false),
             ('Heater check', 1.00, 3000::bigint, false, false) $$,
   'the job copies the approved lines at the quoted prices, keeping the service and tax');
+set local role authenticated;
 select results_eq($$ select status, converted_job_id::text from public.estimates where id = pg_temp.kv('e1')::uuid $$,
   format($$ values ('converted', %L) $$, pg_temp.kv('job1')), 'the quote is marked as turned into work');
 select throws_ok($$ select public.convert_estimate_to_job(pg_temp.kv('e1')::uuid, 4, null, pg_temp.kv('later')::timestamptz,

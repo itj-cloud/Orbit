@@ -4,6 +4,7 @@ import { centsToInput, formatMoney, formatPercent, parseMoney, quoteTotals } fro
 import { Alert, Card, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { saveQuote, type QuoteFormState } from "./actions";
+import { saveInvoice } from "../invoices/actions";
 
 export type QuoteService = {
   id: string;
@@ -24,6 +25,8 @@ export type EditLine = {
   price: string;
   tax_rate_id: string;
   is_optional: boolean;
+  /** On an invoice: the job this line bills, kept so the line stays tied to it. */
+  job_id?: string | null;
 };
 
 let counter = 0;
@@ -34,9 +37,15 @@ function toNumber(q: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
-/** Make or change a quote (FR-FIN-01). The total shown here is a preview; the server works it out again. */
+/**
+ * Make or change a quote (FR-FIN-01) or an invoice (FR-FIN-04). The total shown here is a preview; the server
+ * works it out again.
+ */
 export function QuoteForm(props: QuoteFormProps) {
-  const [state, action] = useActionState<QuoteFormState, FormData>(saveQuote, {});
+  const [state, action] = useActionState<QuoteFormState, FormData>(
+    props.mode === "invoice" ? saveInvoice : saveQuote,
+    {},
+  );
   // A new key after the server answers, so the form shows what was sent back (React clears forms after an action).
   return <QuoteFormInner key={JSON.stringify(state.fields ?? {})} {...props} state={state} action={action} />;
 }
@@ -50,6 +59,8 @@ type QuoteFormProps = {
   initial: Record<string, string>;
   currency: string;
   submitLabel: string;
+  /** "quote" (the default) or "invoice": invoices have no optional items and a due date instead of an expiry. */
+  mode?: "quote" | "invoice";
 };
 
 function QuoteFormInner({
@@ -61,6 +72,7 @@ function QuoteFormInner({
   initial,
   currency,
   submitLabel,
+  mode = "quote",
   state,
   action,
 }: QuoteFormProps & { state: QuoteFormState; action: (form: FormData) => void }) {
@@ -94,7 +106,8 @@ function QuoteFormInner({
           discountCents,
         )
       : null;
-  const hasOptional = lines.some((l) => l.is_optional);
+  const invoice = mode === "invoice";
+  const hasOptional = !invoice && lines.some((l) => l.is_optional);
 
   const payload = JSON.stringify(
     lines.map((l, i) => ({
@@ -103,7 +116,8 @@ function QuoteFormInner({
       quantity: priced[i]!.quantity,
       unit_price_cents: priced[i]!.unit_price_cents,
       tax_rate_id: l.tax_rate_id || null,
-      is_optional: l.is_optional,
+      is_optional: invoice ? false : l.is_optional,
+      job_id: l.job_id ?? null,
     })),
   );
 
@@ -146,11 +160,15 @@ function QuoteFormInner({
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
 
       <Card className="!p-5 sm:!p-6">
-        <h2 className="mb-1 text-lg font-semibold">What&apos;s included</h2>
-        <p className="mb-4 text-sm text-muted">
-          Tick &ldquo;Optional&rdquo; for extras the customer can choose to add. They&apos;re left out of the total
-          until the customer picks them.
-        </p>
+        <h2 className="mb-1 text-lg font-semibold">{invoice ? "What they're paying for" : "What's included"}</h2>
+        {invoice ? (
+          <p className="mb-4 text-sm text-muted">Change prices or add extra charges before you send it.</p>
+        ) : (
+          <p className="mb-4 text-sm text-muted">
+            Tick &ldquo;Optional&rdquo; for extras the customer can choose to add. They&apos;re left out of the total
+            until the customer picks them.
+          </p>
+        )}
         {lines.length === 0 ? <p className="mb-4 text-muted">No lines yet. Add a service or your own line.</p> : null}
         <ol className="space-y-3">
           {lines.map((l, i) => (
@@ -214,15 +232,17 @@ function QuoteFormInner({
                     </select>
                   </div>
                 ) : null}
-                <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={l.is_optional}
-                    onChange={(e) => update(l.key, { is_optional: e.target.checked })}
-                    className="size-5 accent-accent"
-                  />
-                  Optional
-                </label>
+                {invoice ? null : (
+                  <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={l.is_optional}
+                      onChange={(e) => update(l.key, { is_optional: e.target.checked })}
+                      className="size-5 accent-accent"
+                    />
+                    Optional
+                  </label>
+                )}
                 <span className="ml-auto flex gap-1">
                   <button
                     type="button"
@@ -316,15 +336,15 @@ function QuoteFormInner({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="expires_on" className="block text-sm font-medium">
-              Good until
+            <label htmlFor={invoice ? "due_date" : "expires_on"} className="block text-sm font-medium">
+              {invoice ? "Due by" : "Good until"}
             </label>
             <input
-              id="expires_on"
-              name="expires_on"
+              id={invoice ? "due_date" : "expires_on"}
+              name={invoice ? "due_date" : "expires_on"}
               type="date"
               required
-              defaultValue={v.expires_on}
+              defaultValue={invoice ? v.due_date : v.expires_on}
               className={inputClass}
             />
           </div>
@@ -364,7 +384,7 @@ function QuoteFormInner({
               id="title"
               name="title"
               maxLength={120}
-              placeholder="Like Pump repair"
+              placeholder={invoice ? "Like January visits" : "Like Pump repair"}
               defaultValue={v.title}
               className={inputClass}
             />
@@ -372,10 +392,10 @@ function QuoteFormInner({
           {places.length ? (
             <div className="space-y-1.5">
               <label htmlFor="property_id" className="block text-sm font-medium">
-                Where is the work?
+                {invoice ? "Which place is this for? (optional)" : "Where is the work?"}
               </label>
               <select id="property_id" name="property_id" defaultValue={v.property_id ?? ""} className={inputClass}>
-                <option value="">Not decided yet</option>
+                <option value="">{invoice ? "Not tied to one place" : "Not decided yet"}</option>
                 {places.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
@@ -398,7 +418,9 @@ function QuoteFormInner({
               id="terms"
               name="terms"
               rows={3}
-              placeholder="Like: 50% is due when work starts"
+              placeholder={
+                invoice ? "Like: Make checks payable to our business name" : "Like: 50% is due when work starts"
+              }
               defaultValue={v.terms}
               className={`${inputClass} py-2`}
             />
@@ -430,6 +452,7 @@ function fromJson(json: string): EditLine[] {
       unit_price_cents: number;
       tax_rate_id: string | null;
       is_optional: boolean;
+      job_id?: string | null;
     }[];
     return raw.map((r) => ({
       key: newKey(),
@@ -439,6 +462,7 @@ function fromJson(json: string): EditLine[] {
       price: Number.isFinite(r.unit_price_cents) ? centsToInput(r.unit_price_cents) : "",
       tax_rate_id: r.tax_rate_id ?? "",
       is_optional: r.is_optional,
+      job_id: r.job_id ?? null,
     }));
   } catch {
     return [];

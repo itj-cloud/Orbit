@@ -37,18 +37,22 @@
   skipping them. Say if skipping is preferred.
 - Repeating visits are booked 60 days ahead when saved, and topped up every hour by a scheduled database job
   (pg_cron). The hosting database needs the pg_cron extension turned on (Supabase includes it at no extra cost).
-- "Bill once a month" is saved on repeating visits; the monthly invoice itself comes with invoices (M10, M11).
+- "Bill once a month" is saved on repeating visits. Since M10 a draft invoice for last month's visits is made on
+  the 1st (by the hourly database job) for the office to check and send.
 - Repeating visits for one-off jobs made from an accepted quote come with quotes (M9).
 - Field view (M8): photo checklist items aren't required yet; photos come with M15 and M16.
-- Field staff can't see prices on screen, but the prices on a job's lines are still readable to them through the
-  database. Hiding them there too comes with invoices (M10).
+- Field staff can't see job prices on screen or through the database (done in M10). The services list still shows
+  them each service's price, as before (a check in 05_service_catalog expects it). Say if that should be hidden too.
+- New columns on jobs or job lines need their own "grant select" line, because field staff can only read the
+  columns listed in 20261213001010_m10_hide_job_prices.sql.
 - Location isn't saved with "On my way" or "Start job" yet. Say if you want it (it asks the worker's phone for
   permission each time).
 - "Let the customer know" when finishing a job is saved; the actual email comes with M13/M14.
 - Field employees see the customer's name but not their phone number. Technicians see both.
 - My day and job pages are kept on the phone so they open with no signal. They're cleared when someone signs out
   or a different person signs in on the same phone.
-- A check that field roles can't reach money screens comes with invoices and payments (M10).
+- Field roles are kept off invoice and payment screens and tables (checked in M10). Payment screens for cards
+  come with M11.
 - Quotes (M9): emails are written and queued, and sent through any standard email account (SMTP) set in
   EMAIL_SMTP_URL and EMAIL_FROM. Without those settings they wait in the queue and the office gets a link to share.
   Picking a real email sending service (for example Resend or Postmark, which have free starter levels and charge
@@ -56,6 +60,13 @@
 - Quotes (M9): queued emails go out when someone answers or sends a quote, and otherwise when /api/worker/email is
   called with the CRON_SECRET password. The hosting setup needs a scheduler to call it every few minutes (for
   example Vercel Cron or the database's own scheduler). Decided at deployment (M19).
-- Quotes (M9): "Turn into an invoice" comes with invoices (M10). Texting quotes comes with SMS in Release 2.
+- Quotes (M9): "Turn into an invoice" is on approved quotes (M10). Texting quotes comes with SMS in Release 2.
 - Quotes (M9): reminders go out at most twice (after 3 and 7 days by default) and only between 9 AM and 6 PM in the
   business's time zone. Each business can change the days or turn them off in Settings.
+- Invoices (M10): monthly invoices are made as drafts and are not sent on their own. The office checks and sends
+  them. Say if they should go out automatically.
+- Invoices (M10): customers can see what they owe from their link but can't pay by card yet. Card payments come
+  with Stripe in M11, which needs the owner's yes before any account is set up.
+- Invoices (M10): removing a payment (owner or admin only) reopens the invoice but doesn't reopen jobs that were
+  closed when it was paid.
+- Invoices (M10): invoice emails and reminders use the same email setup and scheduler as quotes (see above).

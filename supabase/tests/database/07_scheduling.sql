@@ -106,19 +106,23 @@ select is((select status from public.jobs where id = (select v::uuid from k wher
   'a job with staff starts as Assigned');
 select is((select count(*)::int from public.job_line_items where job_id = (select v::uuid from k where k = 'job1')), 4,
   'every service is copied onto the job');
-select is((select unit_price_cents from public.job_line_items where description = 'Chemicals'), 1250::bigint,
+select is((select count(*)::int from public.audit_logs where action = 'job.created'), 1, 'creating a job is logged');
+reset role;  -- prices are hidden from the table for signed-in users; check the stored values directly
+select is((select unit_price_cents from public.job_line_items
+            where job_id = (select v::uuid from k where k = 'job1') and description = 'Chemicals'), 1250::bigint,
   'a priced service uses its own current price, not one sent by the screen');
-select is((select unit_price_cents from public.job_line_items where description = 'Pump repair'), 18000::bigint,
+select is((select unit_price_cents from public.job_line_items
+            where job_id = (select v::uuid from k where k = 'job1') and description = 'Pump repair'), 18000::bigint,
   'a quote-required service takes the price entered');
 select is((select subtotal_cents from public.jobs where id = (select v::uuid from k where k = 'job1')), (4500 + 1875 + 18000 + 500)::bigint,
   'the job total is worked out by the database (1.5 x 12.50 = 18.75)');
 select is((select count(*)::int from public.job_status_events where job_id = (select v::uuid from k where k = 'job1')), 2,
   'creation and the assignment are both in the job history');
-select is((select count(*)::int from public.audit_logs where action = 'job.created'), 1, 'creating a job is logged');
 
 update public.services set price_cents = 9900 where id = (select v::uuid from k where k = 'clean');
 select is((select unit_price_cents from public.job_line_items where description = 'Weekly clean'), 4500::bigint,
   'changing a service price later leaves existing jobs alone (FR-SVC-04)');
+set local role authenticated;
 
 -- Conflict warnings (FR-SCH-06) --------------------------------------------------------------------
 -- Overlaps Tia's 9:00 job.
