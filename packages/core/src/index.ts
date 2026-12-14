@@ -13,3 +13,4 @@ export * from "./quotes";
 export * from "./email-templates";
 export * from "./invoices";
 export * from "./dashboard";
+export * from "./payments";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stripeKeyMode } from "@orbit/core";
 
 /**
  * Typed environment config. Values that start with NEXT_PUBLIC_ are safe for the
@@ -16,10 +17,28 @@ const publicSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
 });
 
-const serverSchema = publicSchema.extend({
+const serverObject = publicSchema.extend({
+  // Which kind of server this is. Only "production" may take real money, and it refuses test keys.
+  APP_ENV: blankAsMissing(z.enum(["development", "preview", "production"]).default("development")),
   SUPABASE_SERVICE_ROLE_KEY: blankAsMissing(z.string().min(20).optional()),
-  STRIPE_SECRET_KEY: blankAsMissing(z.string().startsWith("sk_").optional()),
+  // The platform's Stripe keys (Orbit's own account, with Connect on). Secret or restricted key, server only.
+  STRIPE_SECRET_KEY: blankAsMissing(
+    z
+      .string()
+      .regex(/^(sk|rk)_(test|live)_/, "must be a Stripe secret key")
+      .optional(),
+  ),
+  // Safe to show in the browser; passed to the customer's page by the server.
+  STRIPE_PUBLISHABLE_KEY: blankAsMissing(
+    z
+      .string()
+      .regex(/^pk_(test|live)_/, "must be a Stripe publishable key")
+      .optional(),
+  ),
+  // The signing secret of the Connect webhook that points at /api/stripe/webhook.
   STRIPE_WEBHOOK_SECRET: blankAsMissing(z.string().startsWith("whsec_").optional()),
+  // Tests only: a local stand-in for Stripe's servers (stripe-mock). Never set on a real server.
+  STRIPE_API_URL: blankAsMissing(z.url().optional()),
   // 32 random bytes, written as base64 (`openssl rand -base64 32`). Scrambles entry codes.
   APP_ENCRYPTION_KEY: blankAsMissing(
     z
@@ -47,6 +66,32 @@ const serverSchema = publicSchema.extend({
       .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 random bytes written as base64")
       .optional(),
   ),
+});
+
+const serverSchema = serverObject.superRefine((env, ctx) => {
+  const secret = stripeKeyMode(env.STRIPE_SECRET_KEY);
+  const publishable = stripeKeyMode(env.STRIPE_PUBLISHABLE_KEY);
+  if (secret && publishable && secret !== publishable) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["STRIPE_PUBLISHABLE_KEY"],
+      message: "must be from the same mode (test or live) as STRIPE_SECRET_KEY",
+    });
+  }
+  if (env.APP_ENV === "production") {
+    if (secret === "test" || publishable === "test") {
+      ctx.addIssue({ code: "custom", path: ["STRIPE_SECRET_KEY"], message: "test keys can't be used in production" });
+    }
+    if (env.STRIPE_API_URL) {
+      ctx.addIssue({ code: "custom", path: ["STRIPE_API_URL"], message: "is for tests only" });
+    }
+  } else if (secret === "live" || publishable === "live") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["STRIPE_SECRET_KEY"],
+      message: "live keys can only be used when APP_ENV is production",
+    });
+  }
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;

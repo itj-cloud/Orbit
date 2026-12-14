@@ -10,6 +10,9 @@ import type { FormState } from "@/lib/form";
 import { drainOutboxQuietly } from "@/lib/email/outbox";
 import { publicEnv } from "@/lib/env";
 import { collect, friendly, isId } from "../jobs/form-read";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { stripeClient, stripeErrorMessage } from "@/lib/stripe";
+import { refundParams } from "@/lib/stripe-requests";
 import type { QuoteFormState } from "../estimates/actions";
 
 export type InvoiceFormState = FormState & { link?: string; emailed?: boolean };
@@ -201,6 +204,71 @@ export async function voidPayment(_: InvoiceFormState, form: FormData): Promise<
   if (error) return { error: friendly(error.message, "We couldn't remove the payment. Please try again.") };
   refresh(fields.invoice_id!);
   return { message: "Payment removed." };
+}
+
+const REFUND_MESSAGES = [
+  "Not allowed to refund payments",
+  "Only card payments are refunded here",
+  "This payment can't be refunded",
+  "Enter an amount above zero",
+  "You can refund up to",
+  "Keep the reason under 500 characters",
+];
+
+/**
+ * Full or partial refund of a card payment, by owners and admins (FR-FIN-10). The database saves it as pending
+ * and checks the limit first, so two clicks can't refund more than was paid; Stripe then refunds the card on
+ * the business's own account. Webhooks keep the refund's status up to date after that.
+ */
+export async function refundPayment(_: InvoiceFormState, form: FormData): Promise<InvoiceFormState> {
+  const { supabase } = await requirePermission("payments.refund");
+  const fields = collect(form);
+  if (!isId(fields.payment_id ?? "") || !isId(fields.invoice_id ?? "")) return { error: "That payment wasn't found" };
+  const cents = parseMoney(fields.amount ?? "");
+  if (cents === null || cents <= 0) return { error: "Enter the amount to refund, like 45 or 45.50", fields };
+  if ((fields.reason ?? "").length > 500) return { error: "Keep the reason under 500 characters", fields };
+  const stripe = stripeClient();
+  const admin = createAdminClient();
+  if (!stripe || !admin) return { error: "Card refunds aren't set up on this server yet.", fields };
+
+  const { data, error } = await supabase.rpc("refund_start", {
+    p_payment_id: fields.payment_id,
+    p_amount_cents: cents,
+    p_reason: fields.reason || null,
+  });
+  if (error || !data) {
+    const known = REFUND_MESSAGES.some((m) => error?.message.startsWith(m));
+    return { error: known ? error!.message : "We couldn't start the refund. Please try again.", fields };
+  }
+  const r = data as {
+    refund_id: string;
+    stripe_account_id: string;
+    stripe_payment_intent_id: string;
+    amount_cents: number;
+  };
+  try {
+    const refund = await stripe.refunds.create(
+      refundParams({ refundId: r.refund_id, paymentIntentId: r.stripe_payment_intent_id, amountCents: r.amount_cents }),
+      { stripeAccount: r.stripe_account_id, idempotencyKey: `orbit-refund-${r.refund_id}` },
+    );
+    const { error: saveError } = await admin.rpc("stripe_refund_update", {
+      p_account: r.stripe_account_id,
+      p_payment_intent_id: r.stripe_payment_intent_id,
+      p_stripe_refund_id: refund.id,
+      p_our_refund_id: r.refund_id,
+      p_amount_cents: refund.amount,
+      p_status: refund.status ?? "pending",
+      p_failure: refund.failure_reason ?? null,
+    });
+    // Stripe's webhook brings the same news, so a save that fails here catches up shortly.
+    if (saveError) console.error("refund save:", saveError.message);
+  } catch (e) {
+    await admin.rpc("refund_not_started", { p_refund_id: r.refund_id, p_error: stripeErrorMessage(e) });
+    refresh(fields.invoice_id!);
+    return { error: `Stripe didn't make the refund: ${stripeErrorMessage(e)}`, fields };
+  }
+  refresh(fields.invoice_id!);
+  return { message: "Refund sent. It usually reaches the customer's card in 5 to 10 business days." };
 }
 
 /** One job, or several jobs for one customer, on one draft invoice (FR-FIN-04). */

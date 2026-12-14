@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
-import { formatLongDate, formatMoney, formatPhoneUS, formatShortDate, paymentMethodLabel } from "@orbit/core";
+import {
+  invoiceCredit,
+  formatLongDate,
+  formatMoney,
+  formatPhoneUS,
+  formatShortDate,
+  paymentMethodLabel,
+} from "@orbit/core";
 import { Card } from "@/components/ui";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { cardPaymentsConfigured, stripePublishableKey } from "@/lib/stripe";
+import { PayByCard, type CardOptions } from "./pay-card";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -30,7 +39,8 @@ type PortalInvoice = {
   notes: string | null;
   terms: string | null;
   lines: { description: string; quantity: number; unit_price_cents: number; tax_rate_bps: number }[];
-  payments: { received_on: string; amount_cents: number; method: string }[];
+  payments: { received_on: string; amount_cents: number; method: string; tip_cents: number; refunded_cents: number }[];
+  card: CardOptions;
   property: { line1: string; line2: string | null; city: string; region: string | null; postal_code: string } | null;
 };
 
@@ -45,8 +55,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** The customer's page for an invoice, opened from the emailed or texted link (FR-FIN-04, FR-FIN-06). */
-export default async function CustomerInvoicePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function CustomerInvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ paid?: string; redirect_status?: string }>;
+}) {
   const { token } = await params;
+  const query = await searchParams;
   const { data } = TOKEN.test(token)
     ? await createAnonClient().rpc("portal_invoice", { p_token: token })
     : { data: null };
@@ -72,6 +89,10 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
         .filter(Boolean)
         .join(", ")
     : null;
+
+  const publishableKey = stripePublishableKey();
+  const justPaid = query.paid === "1" && query.redirect_status !== "failed";
+  const payable = inv.card.available && cardPaymentsConfigured() && !!publishableKey && !justPaid;
 
   return (
     <Shell>
@@ -100,10 +121,22 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
           <p className={inv.status === "overdue" ? "mt-1 font-semibold text-danger" : "mt-1 text-muted"}>
             {inv.status === "overdue" ? "Was due" : "Due by"} {formatLongDate(inv.due_date)}
           </p>
-          <p className="mt-3 text-sm text-muted">
-            To pay, contact {inv.business_name}
-            {contact ? ` (${contact})` : ""}. If you&apos;ve already paid, thank you, and you can ignore any reminders.
-          </p>
+          {justPaid || inv.card.processing ? (
+            <p role="status" className="mt-3 rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-success">
+              Thank you! Your payment is being confirmed. This page will show it within a few minutes.
+            </p>
+          ) : null}
+          {payable ? (
+            <div className="mt-5">
+              <PayByCard token={token} currency={inv.currency} publishableKey={publishableKey!} card={inv.card} />
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted">
+              To pay, contact {inv.business_name}
+              {contact ? ` (${contact})` : ""}. If you&apos;ve already paid, thank you, and you can ignore any
+              reminders.
+            </p>
+          )}
         </Card>
       )}
 
@@ -143,11 +176,17 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
             <dd>{money(inv.total_cents)}</dd>
           </div>
           {inv.payments.map((p, i) => (
-            <div key={i} className="flex justify-between">
-              <dt>
-                Paid {formatShortDate(p.received_on)} ({paymentMethodLabel(p.method).toLowerCase()})
-              </dt>
-              <dd>−{money(p.amount_cents)}</dd>
+            <div key={i} data-testid="portal-payment">
+              <div className="flex justify-between">
+                <dt>
+                  Paid {formatShortDate(p.received_on)} ({paymentMethodLabel(p.method).toLowerCase()})
+                </dt>
+                <dd>−{money(invoiceCredit(p.amount_cents, p.refunded_cents))}</dd>
+              </div>
+              {p.tip_cents ? <p className="text-xs text-muted">Plus a {money(p.tip_cents)} tip. Thank you!</p> : null}
+              {p.refunded_cents ? (
+                <p className="text-xs text-muted">{money(p.refunded_cents)} of this was refunded to your card.</p>
+              ) : null}
             </div>
           ))}
           {inv.amount_paid_cents ? (

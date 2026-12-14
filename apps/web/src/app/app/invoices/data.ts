@@ -54,6 +54,19 @@ export type PaymentRow = {
   note: string | null;
   void_reason: string | null;
   created_at: string;
+  tip_cents: number;
+  refunded_cents: number;
+  dispute_status: string | null;
+};
+
+export type RefundRow = {
+  id: string;
+  payment_id: string;
+  amount_cents: number;
+  status: string;
+  reason: string | null;
+  failure: string | null;
+  created_at: string;
 };
 
 const INVOICE_COLUMNS =
@@ -76,16 +89,27 @@ export async function loadInvoice(supabase: Supabase, businessId: string, id: st
       .order("id"),
     supabase
       .from("payments")
-      .select("id, amount_cents, method, status, received_on, reference, note, void_reason, created_at")
+      .select(
+        "id, amount_cents, method, status, received_on, reference, note, void_reason, created_at, tip_cents, refunded_cents, dispute_status",
+      )
       .eq("invoice_id", id)
       .order("received_on")
       .order("created_at"),
     supabase.from("invoice_jobs").select("job_id, is_live").eq("invoice_id", id),
   ]);
+  const cardIds = ((payments ?? []) as PaymentRow[]).filter((p) => p.method === "card").map((p) => p.id);
+  const { data: refunds } = cardIds.length
+    ? await supabase
+        .from("refunds")
+        .select("id, payment_id, amount_cents, status, reason, failure, created_at")
+        .in("payment_id", cardIds)
+        .order("created_at")
+    : { data: [] };
   return {
     invoice: invoice as InvoiceRow,
     lines: (lines ?? []) as InvoiceLineRow[],
     payments: (payments ?? []) as PaymentRow[],
+    refunds: (refunds ?? []) as RefundRow[],
     jobIds: ((jobs ?? []) as { job_id: string; is_live: boolean }[]).map((j) => j.job_id),
   };
 }
@@ -143,4 +167,5 @@ export async function liveInvoiceForJob(supabase: Supabase, jobId: string) {
 export const EMAIL_NAMES: Record<string, string> = {
   invoice_sent: "Invoice sent to customer",
   invoice_reminder: "Payment reminder to customer",
+  payment_receipt: "Card payment receipt to customer",
 };

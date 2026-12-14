@@ -17,6 +17,13 @@ jobs:
     name: Checks and tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      # A stand-in for Stripe's servers that checks every request against Stripe's API description.
+      # No real Stripe account or key is used in CI.
+      stripe-mock:
+        image: stripe/stripe-mock:latest
+        ports:
+          - 12111:12111
     env:
       SUPABASE_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -24,6 +31,11 @@ jobs:
       # Quote emails go to the local test inbox (Mailpit) that the local database starts.
       EMAIL_SMTP_URL: smtp://127.0.0.1:54325
       EMAIL_FROM: Orbit <no-reply@orbit.local>
+      # Card payments talk to stripe-mock with made-up test keys. Webhooks are signed with a secret made per run.
+      APP_ENV: development
+      STRIPE_API_URL: http://localhost:12111
+      STRIPE_SECRET_KEY: sk_test_cistripemock
+      STRIPE_PUBLISHABLE_KEY: pk_test_cistripemock
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +71,9 @@ jobs:
           secret="$(openssl rand -hex 32)"
           echo "::add-mask::$secret"
           echo "CRON_SECRET=$secret" >> "$GITHUB_ENV"
+          hook="whsec_$(openssl rand -hex 24)"
+          echo "::add-mask::$hook"
+          echo "STRIPE_WEBHOOK_SECRET=$hook" >> "$GITHUB_ENV"
 
       - name: Database tests (row-level security and tenant isolation)
         run: npx supabase test db

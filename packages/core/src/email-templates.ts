@@ -25,6 +25,10 @@ export type EmailPayload = {
   amount_paid_cents?: number;
   due_date?: string | null;
   overdue?: boolean;
+  // Card payment receipts
+  payment_cents?: number;
+  tip_cents?: number;
+  paid_on?: string | null;
 };
 
 export type RenderedEmail = { subject: string; text: string; html: string; replyTo?: string };
@@ -37,6 +41,7 @@ export const EMAIL_EVENTS = [
   "estimate_new_requested",
   "invoice_sent",
   "invoice_reminder",
+  "payment_receipt",
 ] as const;
 export type EmailEvent = (typeof EMAIL_EVENTS)[number];
 
@@ -195,6 +200,39 @@ export function renderEmail(event: string, payload: EmailPayload, appUrl: string
       if (reminder)
         blocks.push({ kind: "p", text: "If you've already paid, thank you, and you can ignore this email." });
       return { ...render(subject, blocks, customerFooter), replyTo };
+    }
+    case "payment_receipt": {
+      const link = absoluteLink(appUrl, payload.link_path);
+      if (!link) return null;
+      const invoice = title ? `${title} (invoice ${number})` : `invoice ${number}`;
+      const paid = payload.payment_cents ?? 0;
+      const tip = payload.tip_cents ?? 0;
+      const left = payload.balance_cents ?? 0;
+      const on = formatLongDate(payload.paid_on);
+      const blocks: Block[] = [
+        { kind: "p", text: `Hi ${customer},` },
+        {
+          kind: "p",
+          text: `Thank you! ${business} received your card payment of ${formatMoney(paid + tip, currency)}${on ? ` on ${on}` : ""}.`,
+        },
+      ];
+      if (tip > 0) {
+        blocks.push({
+          kind: "p",
+          text: `That's ${formatMoney(paid, currency)} for your ${invoice} and a ${formatMoney(tip, currency)} tip.`,
+        });
+      } else {
+        blocks.push({ kind: "p", text: `It was for your ${invoice}.` });
+      }
+      blocks.push({
+        kind: "p",
+        text:
+          left > 0
+            ? `${formatMoney(left, currency)} is still owed on this invoice.`
+            : "This invoice is now paid in full.",
+      });
+      blocks.push({ kind: "button", label: "See your invoice and receipt", href: link });
+      return { ...render(`Your receipt from ${business}`, blocks, customerFooter), replyTo };
     }
     default:
       return null;

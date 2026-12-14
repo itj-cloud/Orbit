@@ -4,7 +4,8 @@
 
 - Supabase account (free plan) for the shared test environment, later Pro ($25/month) at launch.
 - Vercel: the connection's sign-in has expired; reconnect before preview links can work.
-- Stripe account in test mode (free) before M11 Payments and M12 Subscriptions.
+- Stripe account in test mode (free). M11 card payments are built and checked against Stripe's stand-in; trying a real
+  test card needs the owner's test keys (added by the owner in GitHub or the hosting settings, never in chat).
 - Decisions from the plan, each needed only by its milestone: pilot industry and city (templates are built for all six industries, so this only guides marketing), tax handling (M10),
   subscription prices (M12), record retention (M18), product name and domain (M19).
 
@@ -51,8 +52,8 @@
 - Field employees see the customer's name but not their phone number. Technicians see both.
 - My day and job pages are kept on the phone so they open with no signal. They're cleared when someone signs out
   or a different person signs in on the same phone.
-- Field roles are kept off invoice and payment screens and tables (checked in M10). Payment screens for cards
-  come with M11.
+- Field roles are kept off invoice and payment screens and tables (checked in M10). Card payment screens
+  (M11) are also kept from field roles.
 - Quotes (M9): emails are written and queued, and sent through any standard email account (SMTP) set in
   EMAIL_SMTP_URL and EMAIL_FROM. Without those settings they wait in the queue and the office gets a link to share.
   Picking a real email sending service (for example Resend or Postmark, which have free starter levels and charge
@@ -76,3 +77,22 @@
 - Home screen (M5): the activity list is for owners and admins only (it reads the audit log, which needs audit.read).
 - Browser tests: the customers test once timed out on the phone run waiting for a new business to be created
   (passed on retry). If it repeats, give that step a longer wait.
+
+## Card payments (M11)
+
+- Each business connects its own Stripe account, set up like a Standard account (its own full Stripe dashboard, pays
+  Stripe's card fee itself, handles its own disputes). Money goes straight to the business; Orbit takes no fee
+  (FR-FIN-08). Connect is used because the plan requires each business's money to go to its own account.
+- Settings needed in each hosted environment: STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET and
+  APP_ENV. A server with APP_ENV=production refuses test keys; any other refuses live keys.
+- Stripe's webhook must be set up as a Connect webhook pointing at /api/stripe/webhook, sending: account.updated,
+  payment_intent.succeeded, payment_intent.processing, payment_intent.payment_failed, payment_intent.canceled,
+  refund.created, refund.updated, refund.failed, charge.refund.updated, charge.dispute.created,
+  charge.dispute.updated, charge.dispute.closed.
+- Apple Pay on the web needs each website address registered with Stripe (payment method domains) when the app is
+  hosted. Google Pay and cards work without it.
+- Refunds come off the invoice amount first and the tip last, so a partial refund puts money back on what's owed.
+  Say if refunds should come off the tip first.
+- Disputes are answered in the business's own Stripe dashboard; Orbit shows the state on the payment.
+- The card box in the browser (Stripe's own) hasn't been tried with a real test card yet (needs test keys and a test
+  business account connected through Stripe's setup pages).
