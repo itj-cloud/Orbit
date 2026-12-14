@@ -70,3 +70,9 @@
 - Invoices (M10): removing a payment (owner or admin only) reopens the invoice but doesn't reopen jobs that were
   closed when it was paid.
 - Invoices (M10): invoice emails and reminders use the same email setup and scheduler as quotes (see above).
+- Home screen (M5): shows the to-do list, today's jobs, owed and paid-this-month totals, new customers, quotes
+  waiting and recent activity. Reviews (M17) and card payments (M11) add their own items when they land; the
+  whole screen is checked again at M18.
+- Home screen (M5): the activity list is for owners and admins only (it reads the audit log, which needs audit.read).
+- Browser tests: the customers test once timed out on the phone run waiting for a new business to be created
+  (passed on retry). If it repeats, give that step a longer wait.
