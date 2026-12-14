@@ -28,6 +28,7 @@ export type QuoteRow = {
   new_quote_requested_at: string | null;
   converted_job_id: string | null;
   converted_schedule_id: string | null;
+  converted_invoice_id: string | null;
   void_reason: string | null;
   followups_sent: number;
   version: number;
@@ -47,7 +48,7 @@ export type QuoteLineRow = {
 };
 
 export const QUOTE_COLUMNS =
-  "id, number, title, status, customer_id, property_id, issue_date, expires_on, subtotal_cents, discount_cents, tax_cents, total_cents, approved_total_cents, notes, terms, sent_at, viewed_at, decided_at, decision_comment, new_quote_requested_at, converted_job_id, converted_schedule_id, void_reason, followups_sent, version, created_at";
+  "id, number, title, status, customer_id, property_id, issue_date, expires_on, subtotal_cents, discount_cents, tax_cents, total_cents, approved_total_cents, notes, terms, sent_at, viewed_at, decided_at, decision_comment, new_quote_requested_at, converted_job_id, converted_schedule_id, converted_invoice_id, void_reason, followups_sent, version, created_at";
 
 export async function loadQuote(supabase: Supabase, businessId: string, id: string) {
   const { data: quote } = await supabase

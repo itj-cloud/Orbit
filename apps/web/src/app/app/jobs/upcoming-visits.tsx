@@ -28,7 +28,7 @@ export async function UpcomingVisits({
   let query = supabase
     .from("jobs")
     .select(
-      "id, status, title, scheduled_start, scheduled_end, needs_attention, subtotal_cents, customers(display_name), properties(line1, city), job_assignments(membership_id, is_lead)",
+      "id, status, title, scheduled_start, scheduled_end, needs_attention, customers(display_name), properties(line1, city), job_assignments(membership_id, is_lead)",
     )
     .eq("business_id", current.id)
     .gte("scheduled_end", new Date().toISOString())
@@ -39,6 +39,13 @@ export async function UpcomingVisits({
   if (propertyId) query = query.eq("property_id", propertyId);
   if (scheduleId) query = query.eq("schedule_id", scheduleId);
   const [{ data }, team] = await Promise.all([query, loadTeam(supabase, current.id)]);
+  const ids = (data ?? []).map((j) => j.id as string);
+  const { data: prices } = ids.length
+    ? await supabase.rpc("job_prices", { p_job_ids: ids })
+    : { data: [] as { job_id: string; subtotal_cents: number }[] };
+  const totals = new Map<string, number>(
+    ((prices ?? []) as { job_id: string; subtotal_cents: number }[]).map((p) => [p.job_id, p.subtotal_cents]),
+  );
 
   type Raw = {
     id: string;
@@ -47,7 +54,6 @@ export async function UpcomingVisits({
     scheduled_start: string;
     scheduled_end: string;
     needs_attention: boolean;
-    subtotal_cents: number;
     customers: { display_name: string } | null;
     properties: { line1: string; city: string } | null;
     job_assignments: { membership_id: string; is_lead: boolean }[] | null;
@@ -59,7 +65,7 @@ export async function UpcomingVisits({
     scheduled_start: j.scheduled_start,
     scheduled_end: j.scheduled_end,
     needs_attention: j.needs_attention,
-    subtotal_cents: j.subtotal_cents,
+    subtotal_cents: totals.get(j.id) ?? null,
     customer_name: j.customers?.display_name ?? null,
     property_line1: j.properties?.line1 ?? null,
     property_city: j.properties?.city ?? null,

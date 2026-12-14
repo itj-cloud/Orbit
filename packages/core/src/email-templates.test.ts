@@ -66,6 +66,44 @@ describe("email templates", () => {
     expect(renderEmail("something_else", base, "https://o.test")).toBeNull();
   });
 
+  it("writes the invoice email with what is owed and the due date", () => {
+    const inv = {
+      ...base,
+      title: "January cleans",
+      total_cents: 9000,
+      balance_cents: 9000,
+      due_date: "2027-02-01",
+      link_path: "/i/tok",
+    };
+    const e = renderEmail("invoice_sent", inv, "https://orbit.example")!;
+    expect(e.subject).toBe("Your invoice from Alpha Pools");
+    expect(e.text).toContain("Alpha Pools sent you January cleans (invoice #1001) for $90.00.");
+    expect(e.text).toContain("See your invoice: https://orbit.example/i/tok");
+    expect(e.text).toContain("due by February 1, 2027");
+    expect(e.replyTo).toBe("office@alpha.test");
+  });
+
+  it("words invoice reminders by whether the invoice is late", () => {
+    const inv = {
+      ...base,
+      title: null,
+      total_cents: 9000,
+      balance_cents: 5000,
+      due_date: "2027-02-01",
+      link_path: "/i/tok",
+    };
+    const late = renderEmail("invoice_reminder", { ...inv, overdue: true }, "https://o.test")!;
+    expect(late.subject).toBe("Overdue: your invoice from Alpha Pools");
+    expect(late.text).toContain(
+      "Your invoice #1001 from Alpha Pools was due on February 1, 2027. $50.00 is still owed.",
+    );
+    expect(late.text).toContain("If you've already paid");
+    const soft = renderEmail("invoice_reminder", inv, "https://o.test")!;
+    expect(soft.subject).toBe("Reminder: your invoice from Alpha Pools");
+    expect(soft.text).toContain("$50.00 is still owed");
+    expect(renderEmail("invoice_sent", { ...inv, link_path: undefined }, "https://o.test")).toBeNull();
+  });
+
   it("has small helpers that behave", () => {
     expect(escapeHtml(`"a" & 'b' <c>`)).toBe("&quot;a&quot; &amp; &#39;b&#39; &lt;c&gt;");
     expect(formatLongDate("2027-02-01")).toBe("February 1, 2027");

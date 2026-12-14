@@ -12,7 +12,8 @@ export type JobRow = {
   property_line1: string | null;
   property_city: string | null;
   needs_attention: boolean;
-  subtotal_cents: number;
+  /** Null for people who don't see prices (field staff). */
+  subtotal_cents: number | null;
   staff: { membership_id: string; is_lead: boolean }[];
 };
 
@@ -61,7 +62,7 @@ export function JobItem({
         ) : null}
         <span className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-muted">
           <span>{names.length ? names.join(", ") : "Nobody assigned yet"}</span>
-          <span>{formatMoney(job.subtotal_cents)}</span>
+          {job.subtotal_cents === null ? null : <span>{formatMoney(job.subtotal_cents)}</span>}
         </span>
       </Link>
     </li>

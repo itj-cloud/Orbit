@@ -17,14 +17,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Customer links carry a secret in the address: never pass it on, never list it in search engines.
-      {
-        source: "/q/:path*",
+      ...["/q/:path*", "/i/:path*"].map((source) => ({
+        source,
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "private, no-store" },
         ],
-      },
+      })),
     ];
   },
 };

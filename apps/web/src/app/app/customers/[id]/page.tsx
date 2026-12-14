@@ -8,6 +8,7 @@ import { setCustomerStatus } from "../actions";
 import { UpcomingVisits } from "../../jobs/upcoming-visits";
 import { RepeatingVisits } from "../../schedules/repeating-visits";
 import { CustomerQuotes } from "../../estimates/customer-quotes";
+import { CustomerInvoices } from "../../invoices/customer-invoices";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -200,6 +201,7 @@ export default async function CustomerPage({
         bookable={!archived && properties.some((p) => p.status === "active")}
       />
       <CustomerQuotes tenant={tenant} customerId={id} canQuote={!archived} />
+      <CustomerInvoices tenant={tenant} customerId={id} />
 
       {edit ? (
         <form action={setCustomerStatus} className="border-t border-line pt-4">

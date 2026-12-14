@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatPhoneUS, hiddenSteps, quoteSettings } from "@orbit/core";
+import { formatPhoneUS, hiddenSteps, invoiceSettings, quoteSettings } from "@orbit/core";
 import { requirePermission } from "@/lib/tenant";
 import { Card, PageHeader } from "@/components/ui";
 import { DetailsForm, LabelsForm } from "./forms";
 import { QuoteSettingsForm } from "../estimates/settings-form";
+import { InvoiceSettingsForm } from "../invoices/settings-form";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -59,6 +60,11 @@ export default async function SettingsPage() {
         <h2 className="mb-1 text-xl font-semibold">Quotes</h2>
         <p className="mb-5 text-sm text-muted">How long a quote lasts, and when customers get a reminder.</p>
         <QuoteSettingsForm settings={quoteSettings(b.settings)} />
+      </Card>
+      <Card>
+        <h2 className="mb-1 text-xl font-semibold">Invoices</h2>
+        <p className="mb-5 text-sm text-muted">When invoices are due, and when customers get a reminder to pay.</p>
+        <InvoiceSettingsForm settings={invoiceSettings(b.settings)} />
       </Card>
     </div>
   );

@@ -20,6 +20,11 @@ export type EmailPayload = {
   link_path?: string;
   office_path?: string;
   reminder?: number;
+  // Invoices
+  balance_cents?: number;
+  amount_paid_cents?: number;
+  due_date?: string | null;
+  overdue?: boolean;
 };
 
 export type RenderedEmail = { subject: string; text: string; html: string; replyTo?: string };
@@ -30,6 +35,8 @@ export const EMAIL_EVENTS = [
   "estimate_approved",
   "estimate_declined",
   "estimate_new_requested",
+  "invoice_sent",
+  "invoice_reminder",
 ] as const;
 export type EmailEvent = (typeof EMAIL_EVENTS)[number];
 
@@ -159,6 +166,35 @@ export function renderEmail(event: string, payload: EmailPayload, appUrl: string
       if (comment) blocks.push({ kind: "p", text: "Their note:" }, { kind: "quote", text: comment });
       if (link) blocks.push({ kind: "button", label: "Open the quote", href: link });
       return render(subject, blocks, staffFooter);
+    }
+    case "invoice_sent":
+    case "invoice_reminder": {
+      const link = absoluteLink(appUrl, payload.link_path);
+      if (!link) return null;
+      const invoice = title ? `${title} (invoice ${number})` : `invoice ${number}`;
+      const owed = formatMoney(payload.balance_cents ?? payload.total_cents ?? 0, currency);
+      const due = formatLongDate(payload.due_date);
+      const reminder = event === "invoice_reminder";
+      const late = reminder && payload.overdue;
+      const subject = reminder
+        ? late
+          ? `Overdue: your invoice from ${business}`
+          : `Reminder: your invoice from ${business}`
+        : `Your invoice from ${business}`;
+      const lead = !reminder
+        ? `${business} sent you ${invoice} for ${formatMoney(payload.total_cents ?? 0, currency)}.`
+        : late
+          ? `Your ${invoice} from ${business} was due${due ? ` on ${due}` : ""}. ${owed} is still owed.`
+          : `Just a reminder that ${owed} is still owed on your ${invoice} from ${business}.`;
+      const blocks: Block[] = [
+        { kind: "p", text: `Hi ${customer},` },
+        { kind: "p", text: lead },
+        { kind: "button", label: "See your invoice", href: link },
+      ];
+      if (!reminder && due) blocks.push({ kind: "p", text: `It's due by ${due}. No account is needed to see it.` });
+      if (reminder)
+        blocks.push({ kind: "p", text: "If you've already paid, thank you, and you can ignore this email." });
+      return { ...render(subject, blocks, customerFooter), replyTo };
     }
     default:
       return null;

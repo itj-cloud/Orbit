@@ -136,8 +136,10 @@ select is((select status || ' ' || until from public.recurring_schedules where i
   'ended 2027-03-19', 'the old series ends the day before');
 select is((select previous_schedule_id::text from public.recurring_schedules where id = (select v::uuid from k where k = 'tue2')),
   (select v from k where k = 'tue'), 'the new series points back at the old one');
+reset role;  -- prices are hidden from the table for signed-in users; check the stored values directly
 select is((select subtotal_cents from public.jobs where schedule_id = (select v::uuid from k where k = 'tue') and occurrence_date = '2027-03-02'),
   4500::bigint, 'earlier visits keep the old price');
+set local role authenticated;
 select is((select count(*)::int from public.jobs where id in ((select v::uuid from k where k = 'mar23'), (select v::uuid from k where k = 'mar30'))),
   2, 'the exception and the skipped visit still exist');
 reset role;
