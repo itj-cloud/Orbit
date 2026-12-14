@@ -166,22 +166,28 @@ export default async function InvoicePage({
         {invoice.terms ? <p className="mt-3 whitespace-pre-wrap text-sm text-muted">Terms: {invoice.terms}</p> : null}
       </Card>
 
-      {write && draft ? (
+      {write && (draft || unpaid) ? (
+        // One card for "send" and "waiting", so the send form stays put (and keeps its message and link)
+        // when sending turns the draft into an unpaid invoice.
         <Card className="!p-5 sm:!p-6">
-          <h2 className="mb-1 text-lg font-semibold">Send it</h2>
+          <h2 className="mb-1 text-lg font-semibold">{draft ? "Send it" : "Waiting for payment"}</h2>
           <p className="mb-4 text-sm text-muted">
-            {customer?.email
-              ? `We'll email ${customer.email} a link to see the invoice. You also get a link you can text.`
-              : "This customer has no email address. You'll get a link to text or send yourself."}
+            {draft
+              ? customer?.email
+                ? `We'll email ${customer.email} a link to see the invoice. You also get a link you can text.`
+                : "This customer has no email address. You'll get a link to text or send yourself."
+              : invoice.status === "overdue"
+                ? "This invoice is late. Reminders go out on their own, or you can send one now."
+                : "Send it again, share the link, or record a payment when it comes in."}
           </p>
           <div className="space-y-4">
             {invoice.total_cents > 0 ? (
-              <SendForm id={invoice.id} version={invoice.version} again={false} />
+              <SendForm id={invoice.id} version={invoice.version} again={!draft} />
             ) : (
               <p className="text-sm text-danger">This invoice has nothing to pay. Add a price before sending it.</p>
             )}
             <div className="flex flex-wrap gap-2">
-              {canEditInvoice(invoice.status) ? (
+              {draft && canEditInvoice(invoice.status) ? (
                 <Link
                   href={`/app/invoices/${invoice.id}/edit`}
                   className="inline-flex min-h-12 items-center justify-center rounded-lg border border-line bg-surface px-4 font-semibold hover:bg-canvas"
@@ -189,24 +195,8 @@ export default async function InvoicePage({
                   Change invoice
                 </Link>
               ) : null}
-            </div>
-          </div>
-        </Card>
-      ) : null}
-
-      {write && unpaid ? (
-        <Card className="!p-5 sm:!p-6">
-          <h2 className="mb-1 text-lg font-semibold">Waiting for payment</h2>
-          <p className="mb-4 text-sm text-muted">
-            {invoice.status === "overdue"
-              ? "This invoice is late. Reminders go out on their own, or you can send one now."
-              : "Send it again, share the link, or record a payment when it comes in."}
-          </p>
-          <div className="space-y-4">
-            <SendForm id={invoice.id} version={invoice.version} again />
-            <div className="flex flex-wrap gap-2">
-              <CopyLinkForm id={invoice.id} />
-              {customer?.email ? <RemindForm id={invoice.id} /> : null}
+              {unpaid ? <CopyLinkForm id={invoice.id} /> : null}
+              {unpaid && customer?.email ? <RemindForm id={invoice.id} /> : null}
             </div>
           </div>
         </Card>
